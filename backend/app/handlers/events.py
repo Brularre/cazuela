@@ -17,20 +17,12 @@ Public API:
     explicitly sets the column to null (clearing any existing recurrence).
     Returns None if no match found.
     Appends " (se repite)" to the confirmation when recur is set.
-
-  parse_event_time(text, now=None) -> datetime | None
-    Thin wrapper around timeparse.parse_time. Kept for backwards compat.
 """
 from datetime import datetime, timezone
 
-from app.config import TZ as _TZ
 from app.db import client
-from app.handlers.timeparse import parse_time
+from app.handlers.timeparse import format_when
 from app.handlers.utils import find_first_substring
-
-
-def parse_event_time(text: str, now: datetime | None = None) -> datetime | None:
-    return parse_time(text, now=now)
 
 
 def add_event(title: str, starts_at: datetime, user: dict, ends_at=None, category: str = "otro") -> str:
@@ -41,7 +33,7 @@ def add_event(title: str, starts_at: datetime, user: dict, ends_at=None, categor
         "ends_at": ends_at.isoformat() if ends_at else None,
         "category": category,
     }).execute()
-    time_str = starts_at.astimezone(_TZ).strftime("%d/%m %H:%M")
+    time_str = format_when(starts_at)
     return f"📅 Evento guardado: {title.strip()} ({time_str})"
 
 
@@ -61,8 +53,8 @@ def list_events(user: dict) -> str:
         return "No tienes eventos próximos."
     lines = ["*Próximos eventos:*"]
     for e in items:
-        dt = datetime.fromisoformat(e["starts_at"]).astimezone(_TZ)
-        lines.append(f"• {e['title']} — {dt.strftime('%d/%m %H:%M')}")
+        when = format_when(datetime.fromisoformat(e["starts_at"]))
+        lines.append(f"• {e['title']} — {when}")
     return "\n".join(lines)
 
 
@@ -102,7 +94,7 @@ def set_event_reminder(title_fragment: str, remind_at: datetime, user: dict, rec
         "recur": recur,
     }
     client.table("events").update(update).eq("id", match["id"]).execute()
-    time_str = remind_at.astimezone(_TZ).strftime("%d/%m %H:%M")
+    time_str = format_when(remind_at)
     msg = f"⏰ Recordatorio guardado: {match['title']} ({time_str})"
     if recur:
         msg += " (se repite)"

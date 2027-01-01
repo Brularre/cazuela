@@ -1,6 +1,6 @@
-from datetime import date
 from unittest.mock import patch
 
+from app.handlers.utils import today_local
 from tests.conftest import FAKE_USER
 
 
@@ -396,7 +396,7 @@ def test_set_pantry_stock_caps_at_9999(mock_client):
 
 @patch("app.handlers.summary.client")
 def test_week_summary_shows_budget_remaining(mock_client):
-    d = date.today().isoformat()
+    d = today_local().isoformat()
     mock_client.table.return_value.select.return_value.eq.return_value.gte.return_value.execute.return_value.data = [
         {"amount": "50000", "category": "comida", "date": d}
     ]
@@ -411,7 +411,7 @@ def test_week_summary_shows_budget_remaining(mock_client):
 
 @patch("app.handlers.summary.client")
 def test_week_summary_shows_budget_exceeded(mock_client):
-    d = date.today().isoformat()
+    d = today_local().isoformat()
     mock_client.table.return_value.select.return_value.eq.return_value.gte.return_value.execute.return_value.data = [
         {"amount": "200000", "category": "comida", "date": d}
     ]
@@ -426,7 +426,7 @@ def test_week_summary_shows_budget_exceeded(mock_client):
 
 @patch("app.handlers.summary.client")
 def test_week_summary_no_budget_line_when_unset(mock_client):
-    d = date.today().isoformat()
+    d = today_local().isoformat()
     mock_client.table.return_value.select.return_value.eq.return_value.gte.return_value.execute.return_value.data = [
         {"amount": "50000", "category": "comida", "date": d}
     ]
@@ -446,7 +446,7 @@ def test_week_summary_no_expenses_this_week(mock_client):
 
 @patch("app.handlers.summary.client")
 def test_week_summary_shows_user_name(mock_client):
-    d = date.today().isoformat()
+    d = today_local().isoformat()
     mock_client.table.return_value.select.return_value.eq.return_value.gte.return_value.execute.return_value.data = [
         {"amount": "5000", "category": "comida", "date": d}
     ]
@@ -458,10 +458,10 @@ def test_week_summary_shows_user_name(mock_client):
 
 
 @patch("app.handlers.summary.client")
-@patch("app.handlers.summary.date")
-def test_week_summary_month_boundary(mock_date_cls, mock_client):
+@patch("app.handlers.summary.today_local")
+def test_week_summary_month_boundary(mock_today, mock_client):
     from datetime import date as real_date
-    mock_date_cls.today.return_value = real_date(2026, 5, 1)  # Friday; Monday = Apr 27
+    mock_today.return_value = real_date(2026, 5, 1)  # Friday; Monday = Apr 27
     mock_client.table.return_value.select.return_value.eq.return_value.gte.return_value.execute.return_value.data = [
         {"amount": "10000", "category": "comida", "date": "2026-04-28"},
     ]

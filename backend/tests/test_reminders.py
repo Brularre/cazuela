@@ -1,6 +1,7 @@
 from datetime import datetime, timezone, timedelta
 from unittest.mock import MagicMock, patch
 
+from app.handlers.timeparse import ParsedTime
 from tests.conftest import FAKE_USER
 
 
@@ -156,7 +157,7 @@ def test_router_set_reminder_stages_confirmation():
 
     remind_at = _future_dt()
     with patch("app.router.is_enabled", patched_is_enabled), \
-         patch("app.router.parse_time_meta", return_value=(remind_at, False)), \
+         patch("app.router.parse_when", return_value=ParsedTime(remind_at)), \
          patch("app.router.extract_fragment", return_value="banco"), \
          patch("app.router.stage_reminder", return_value="⏰ ¿Te recuerdo *banco* el 16/06 12:00?") as mock_stage:
         result = route("recuérdame: banco mañana a las 10", FAKE_USER)
@@ -173,7 +174,7 @@ def test_router_set_reminder_passes_ambiguous():
 
     remind_at = _future_dt()
     with patch("app.router.is_enabled", patched_is_enabled), \
-         patch("app.router.parse_time_meta", return_value=(remind_at, True)), \
+         patch("app.router.parse_when", return_value=ParsedTime(remind_at, ambiguous=True)), \
          patch("app.router.extract_fragment", return_value="banco"), \
          patch("app.router.stage_reminder", return_value="prompt") as mock_stage:
         route("recuérdame: banco a las 3", FAKE_USER)
@@ -292,10 +293,9 @@ def test_router_set_reminder_no_time():
     def patched_is_enabled(user, module):
         return True
 
-    with patch("app.router.is_enabled", patched_is_enabled), \
-         patch("app.router.parse_time_meta", return_value=(None, False)):
+    with patch("app.router.is_enabled", patched_is_enabled):
         result = route("recuérdame: dentista el próximo martes", FAKE_USER)
-    assert "No entendí la hora" in result
+    assert "¿A qué hora es?" in result
 
 
 def test_snooze_reply_updates_correct_user_only():

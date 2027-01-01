@@ -29,8 +29,8 @@ Public API:
 """
 from datetime import datetime
 
-from app.config import TZ as _TZ
 from app.db import client
+from app.handlers.timeparse import format_when
 from app.handlers.utils import find_first_substring
 
 
@@ -100,7 +100,7 @@ def set_todo_reminder(task_fragment: str, remind_at: datetime, user: dict, recur
         "recur": recur,
     }
     client.table("todos").update(update).eq("id", match["id"]).execute()
-    time_str = remind_at.astimezone(_TZ).strftime("%d/%m %H:%M")
+    time_str = format_when(remind_at)
     msg = f"⏰ Recordatorio guardado: {match['task']} ({time_str})"
     if recur:
         msg += " (se repite)"
@@ -117,7 +117,7 @@ def create_todo_reminder(task: str, remind_at: datetime, user: dict, recur: str 
         "remind_sent": False,
         "recur": recur,
     }).execute()
-    time_str = remind_at.astimezone(_TZ).strftime("%d/%m %H:%M")
+    time_str = format_when(remind_at)
     msg = f"⏰ Recordatorio guardado: {task} ({time_str})"
     if recur:
         msg += " (se repite)"

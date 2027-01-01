@@ -63,9 +63,9 @@ from app.llm import classify
 from app.handlers.onboarding import is_onboarding, handle_onboarding
 from app.handlers.utils import parse_clp_amount
 from app.handlers.modules import is_enabled, module_for_intent, MODULE_DISABLED_MSG
-from app.handlers.events import add_event, list_events, delete_event, parse_event_time
+from app.handlers.events import add_event, list_events, delete_event
 from app.handlers.reminders import stage_reminder
-from app.handlers.timeparse import parse_time_meta, extract_fragment, parse_recur, extract_recur_fragment
+from app.handlers.timeparse import parse_when, question_for, extract_fragment, parse_recur, extract_recur_fragment
 from app.dispatch import (
     _dispatch,
     _handle_confirm,
@@ -311,11 +311,14 @@ def route(message: str, user: dict) -> str:
     if match:
         if guard := _module_guard("add_event", user):
             return guard
-        title = match.group(1).strip()
-        starts_at = parse_event_time(message)
-        if starts_at is None:
-            return "No entendí la hora del evento. Ejemplo: _evento: dentista mañana a las 10_"
-        return add_event(title, starts_at, user)
+        captured = match.group(1).strip()
+        parsed = parse_when(captured)
+        if parsed.when is None:
+            return question_for(parsed.problem, "evento: dentista 12 de enero a las 10")
+        title = extract_fragment(captured)
+        if not title:
+            return "¿Cómo se llama el evento? Ejemplo: _evento: dentista 12 de enero a las 10_"
+        return add_event(title, parsed.when, user)
 
     if EVENT_LIST_PATTERN.match(message):
         if guard := _module_guard("list_events", user):
@@ -333,9 +336,9 @@ def route(message: str, user: dict) -> str:
         if guard := _module_guard("set_reminder", user):
             return guard
         captured = match.group(1).strip()
-        remind_at, ambiguous = parse_time_meta(captured)
-        if remind_at is None:
-            return "No entendí la hora. Ejemplo: _recuérdame: dentista mañana a las 10_"
+        parsed = parse_when(captured)
+        if parsed.when is None:
+            return question_for(parsed.problem, "recuérdame: dentista mañana a las 10")
         recur = parse_recur(captured)
         if recur:
             fragment = extract_recur_fragment(captured)
@@ -343,7 +346,7 @@ def route(message: str, user: dict) -> str:
             fragment = extract_fragment(captured)
         if not fragment:
             return "No entendí qué debo recordarte. Ejemplo: _recuérdame: dentista mañana a las 10_"
-        return stage_reminder(fragment, remind_at, user, recur=recur, ambiguous=ambiguous)
+        return stage_reminder(fragment, parsed.when, user, recur=recur, ambiguous=parsed.ambiguous)
 
     match = RECIPE_NEW_PATTERN.match(message)
     if match:

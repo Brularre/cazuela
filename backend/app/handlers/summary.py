@@ -16,8 +16,9 @@ Public API:
     Chilean-style "$1.234.567" formatting.
 """
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import timedelta
 from app.db import client
+from app.handlers.utils import today_local
 
 
 def format_amount(amount: float) -> str:
@@ -32,7 +33,7 @@ def aggregate_by_category(expenses: list) -> dict:
 
 
 def get_week_summary(user: dict) -> str:
-    today = date.today()
+    today = today_local()
     monday = today - timedelta(days=today.weekday())
     month_start = today.replace(day=1)
 

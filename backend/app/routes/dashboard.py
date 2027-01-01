@@ -6,7 +6,7 @@ from app.config import TZ as _TZ
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from app.db import client
-from app.handlers.utils import normalize
+from app.handlers.utils import normalize, today_local
 from app.handlers.summary import aggregate_by_category
 from app.handlers.modules import bust_module_cache
 from app.middleware.auth import require_auth
@@ -20,7 +20,7 @@ DAY_LABELS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
 
 @router.get("")
 def get_dashboard(uid: str = Depends(require_auth)):
-    today = date.today()
+    today = today_local()
     monday = today - timedelta(days=today.weekday())
     month_start = today.replace(day=1)
 
@@ -643,7 +643,7 @@ def _get_or_create_plan(uid: str, week_start: date) -> dict:
 def get_meal_plan(week: str | None = None, uid: str = Depends(require_auth)):
 
     try:
-        week_start = date.fromisoformat(week) if week else date.today() - timedelta(days=date.today().weekday())
+        week_start = date.fromisoformat(week) if week else today_local() - timedelta(days=today_local().weekday())
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid week date")
 
