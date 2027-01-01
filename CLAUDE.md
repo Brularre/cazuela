@@ -1,13 +1,14 @@
 # Cazuela — Project Guide
 
-WhatsApp life assistant (Python/FastAPI) + Next.js dashboard.
+Telegram/WhatsApp life assistant (Python/FastAPI) + Next.js dashboard.
 Users send Spanish messages; a Claude agent routes to the right feature.
-Multi-user, identified by phone number.
+Multi-user, identified by phone number and/or Telegram id.
 
 ## Tech Stack
 
 - **Backend:** Python + FastAPI, deployed on Railway
 - **AI:** Claude Haiku (regex mode default; AI mode needs user's own API key)
+- **Telegram:** Bot API, webhook at `/telegram/webhook`, access via `TELEGRAM_ALLOWED_USERS`
 - **WhatsApp:** Meta Cloud API (v19.0)
 - **Database:** Supabase (Postgres)
 - **Frontend:** Next.js dashboard, deployed on Railway
@@ -47,7 +48,7 @@ Multi-user, identified by phone number.
 
 **CALENDARIO** — Calendar events + iCal feed (`/calendar/<token>.ics`). Module key: `calendario`.
 
-**DASHBOARD** — All modules unified; auth via WhatsApp OTP + session cookie.
+**DASHBOARD** — All modules unified; auth via OTP or one-time Telegram link + session cookie.
 
 ## File Map
 
@@ -63,7 +64,9 @@ Multi-user, identified by phone number.
 | Reminder cron | `backend/app/jobs/send_reminders.py` (every 15 min) |
 | Digest cron | `backend/app/jobs/send_digest.py` (daily 9am) |
 | Module gating | `backend/app/handlers/modules.py` |
-| WhatsApp notify | `backend/app/notify.py` |
+| Outbound messages | `backend/app/notify.py` (`recipient_for` picks the channel) |
+| Telegram | `backend/app/telegram.py` (client), `backend/app/routes/telegram.py` (webhook) |
+| Login links | `backend/app/login_links.py` |
 | Dashboard API | `backend/app/routes/dashboard.py` |
 | iCal feed | `backend/app/routes/calendar.py` |
 | Auth (OTP) | `backend/app/routes/auth.py` |

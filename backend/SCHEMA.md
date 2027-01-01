@@ -9,12 +9,16 @@ All tables confirmed live via Supabase MCP on 2026-04-20.
 
 ## users ✓
 
-Primary identity table. One row per WhatsApp number.
+Primary identity table. One row per person, reachable by WhatsApp
+(`phone`), Telegram (`telegram_id`) or both; at least one is required.
+`telegram_id` and the nullable `phone` arrive with
+`telegram_migration.sql` (not confirmed live yet).
 
 | Column | Type | Notes |
 |--------|------|-------|
 | id | uuid PK | gen_random_uuid() |
-| phone | text | unique, format +56XXXXXXXXX |
+| phone | text | unique, nullable, format +56XXXXXXXXX |
+| telegram_id | bigint | unique, nullable |
 | name | text | nullable |
 | currency | text | default 'CLP' |
 | anthropic_key | text | nullable, encrypted |
@@ -146,6 +150,21 @@ Short-lived one-time passwords for dashboard login.
 | expires_at | timestamptz | now() + 10 min |
 | used | boolean | default false |
 | attempts | integer | default 0, not null |
+| created_at | timestamptz | default now() |
+
+---
+
+## login_links (pending migration)
+
+One-time dashboard links sent over Telegram. 10-minute expiry; the row is
+deleted when the link is used. RLS on with no policies: service role only.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | uuid PK | gen_random_uuid() |
+| user_id | uuid FK → users(id) | NOT NULL, cascade |
+| token_hash | text | unique, sha256 of the token |
+| expires_at | timestamptz | now() + 10 min |
 | created_at | timestamptz | default now() |
 
 ---
@@ -340,3 +359,5 @@ Indexes: (user_id, starts_at),
     with check constraint (daily, weekly, weekday names)
 18. `despensa_backfill_migration.sql` — backfill despensa=false
     for any user who had comida=false before the module split
+19. `telegram_migration.sql` — users.telegram_id, nullable phone,
+    login_links table (not confirmed live yet)

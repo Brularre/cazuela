@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import styles from "../styles/login.module.css";
 
@@ -12,6 +12,34 @@ export default function Login() {
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [linkToken, setLinkToken] = useState("");
+
+  useEffect(() => {
+    const match = window.location.hash.match(/^#acceso=([0-9a-f]+)$/);
+    if (match) setLinkToken(match[1]);
+  }, []);
+
+  async function handleLinkLogin() {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/auth/login-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: linkToken }),
+      });
+      if (res.ok) {
+        router.push("/");
+      } else {
+        setLinkToken("");
+        setError("El enlace ya se usó o venció. Escribe tablero en Telegram para recibir otro.");
+      }
+    } catch {
+      setError("Error de conexión. Intenta nuevamente.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function handleRequestOtp(e) {
     e.preventDefault();
@@ -62,7 +90,14 @@ export default function Login() {
       <div className={styles.card}>
         <img src="/logo.webp" alt="Cazuela" className={styles.logo} />
         <h1 className={styles.title}>Cazuela</h1>
-        {step === 1 ? (
+        {linkToken ? (
+          <>
+            {error && <p className={styles.error}>{error}</p>}
+            <button className={styles.button} type="button" onClick={handleLinkLogin} disabled={loading}>
+              {loading ? "Entrando..." : "Entrar a mi tablero"}
+            </button>
+          </>
+        ) : step === 1 ? (
           <form onSubmit={handleRequestOtp}>
             <p className={styles.subtitle}>Ingresa tu número de WhatsApp</p>
             <input
@@ -77,6 +112,9 @@ export default function Login() {
             <button className={styles.button} type="submit" disabled={loading}>
               {loading ? "Enviando..." : "Enviar código"}
             </button>
+            <p className={styles.hint}>
+              ¿Usas Telegram? Escribe <em>tablero</em> a Cazuela y entra con el enlace que te manda.
+            </p>
             {waLink && (
               <p className={styles.hint}>
                 ¿Primera vez?{" "}
@@ -88,7 +126,7 @@ export default function Login() {
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp}>
-            <p className={styles.subtitle}>Ingresa el código enviado a WhatsApp</p>
+            <p className={styles.subtitle}>Ingresa el código que te envió Cazuela</p>
             <input
               className={styles.input}
               type="text"

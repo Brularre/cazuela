@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added (Telegram)
+- **Telegram channel** — `POST /telegram/webhook` routes private messages and reminder buttons through the same router as WhatsApp. The webhook registers itself on startup. Needs `telegram_migration.sql`.
+- **Access list** — only ids in `TELEGRAM_ALLOWED_USERS` can use the bot; `id:+phone` links an existing WhatsApp account.
+- **Reminders and digest on Telegram** — accounts linked to Telegram receive them there, with no 24-hour window.
+- **Login link** — `tablero` on Telegram sends a one-time link to the dashboard.
+
+### Fixed
+- An unused login code no longer blocks the following ones. Codes are now capped at 5 per hour per phone.
+
 ### Added (Track D2)
 - **`remind_at` columns** — `todos` and `events` both gain `remind_at timestamptz` and `remind_sent boolean`; partial indexes on `(remind_at) where remind_sent = false` for the 15-min cron query.
 - **Natural-language time parser** — `backend/app/handlers/timeparse.py` with `parse_time()` and `parse_iso()`. Supports: `hoy/mañana a las HH[:MM]`, `el WEEKDAY a las HH`, `en N horas/minutos`. Returns None on unrecognised input; never guesses. All times stored as UTC, displayed in America/Santiago. DST-aware via `zoneinfo`.

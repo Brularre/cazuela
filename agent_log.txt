@@ -2,6 +2,29 @@
 
 ---
 
+## 2027-01-01 — Telegram channel
+
+**Recipient string instead of a channel class** — `recipient_for(user)` returns
+`telegram:<id>` or the phone, and `notify.py` picks the sender. Decision: jobs
+and OTP stay channel-agnostic and WhatsApp code paths do not change.
+
+**Access list in an env var** — Strangers can find any Telegram bot. Ids outside
+`TELEGRAM_ALLOWED_USERS` never reach the DB or the router. Decision: deny by
+default; the phone used to link an account comes from the owner, not the sender.
+
+**Login link instead of a code** — Telegram users may have no phone to type.
+The token goes in the URL fragment, is stored hashed, and is spent by a button
+click so link previews cannot burn it.
+
+**OTP: retire old codes, cap per hour** — The unique index on unused codes made
+any unused code block later ones. Retiring them also resets the attempt counter,
+so a cap of 5 codes per hour keeps guessing bounded.
+
+**Ruff rules pinned** — CI installs the latest ruff, whose new defaults flag 153
+things already on main. `backend/ruff.toml` keeps the previous default rules.
+
+---
+
 ## 2026-06-05 — Pre-parking security review (6 parallel Sonnet agents)
 
 ### Context
