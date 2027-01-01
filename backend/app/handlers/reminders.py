@@ -38,10 +38,11 @@ from app.db import client
 from app.mcp import client as mcp
 from app.handlers.todos import set_todo_reminder, create_todo_reminder
 from app.handlers.events import set_event_reminder
+from app.handlers.timeparse import format_when
 
 
 def _format_when(remind_at: datetime, recur: str | None) -> str:
-    time_str = remind_at.astimezone(_TZ).strftime("%d/%m %H:%M")
+    time_str = format_when(remind_at)
     return f"{time_str} (se repite)" if recur else time_str
 
 

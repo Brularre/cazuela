@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from app.handlers.timeparse import parse_iso, parse_time, parse_time_meta, parse_recur, extract_recur_fragment
+from app.handlers.timeparse import parse_iso, parse_time, parse_when, parse_recur, extract_recur_fragment
 
 _TZ = ZoneInfo("America/Santiago")
 
@@ -129,14 +129,14 @@ def test_bare_time_invalid_hour_returns_none():
 
 def test_bare_ambiguous_hour_assumed_pm():
     now = _now_monday_morning()
-    dt, ambiguous = parse_time_meta("llamar a las 3", now=now)
+    dt, ambiguous, _ = parse_when("llamar a las 3", now=now)
     assert _local_h(dt) == 15
     assert ambiguous is True
 
 
 def test_de_la_tarde_qualifier_no_assumption():
     now = _now_monday_morning()
-    dt, ambiguous = parse_time_meta("llamar a las 3 de la tarde", now=now)
+    dt, ambiguous, _ = parse_when("llamar a las 3 de la tarde", now=now)
     assert _local_h(dt) == 15
     assert ambiguous is False
 
@@ -153,21 +153,21 @@ def test_pm_suffix_attached():
 
 def test_am_suffix_keeps_morning():
     now = _now_monday_morning()
-    dt, ambiguous = parse_time_meta("a las 3 am", now=now)
+    dt, ambiguous, _ = parse_when("a las 3 am", now=now)
     assert _local_h(dt) == 3
     assert ambiguous is False
 
 
 def test_hour_eight_to_eleven_stays_am_but_ambiguous():
     now = _now_monday_morning()
-    dt, ambiguous = parse_time_meta("a las 11", now=now)
+    dt, ambiguous, _ = parse_when("a las 11", now=now)
     assert _local_h(dt) == 11
     assert ambiguous is True
 
 
 def test_hour_with_pm_qualifier_in_eight_to_eleven_range():
     now = _now_monday_morning()
-    dt, ambiguous = parse_time_meta("a las 9 de la noche", now=now)
+    dt, ambiguous, _ = parse_when("a las 9 de la noche", now=now)
     assert _local_h(dt) == 21
     assert ambiguous is False
 

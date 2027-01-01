@@ -61,7 +61,7 @@ TABLERO_PATTERN = re.compile(r'^(?:mi\s+)?tablero$', re.IGNORECASE)
 ME_LLAMO_PATTERN = re.compile(r'^me\s+llamo\s+(.+)$', re.IGNORECASE)
 
 EVENT_ADD_PATTERN = re.compile(
-    r'^(?:evento|cita|reunión|reunion)[:\s]+(.+?)\s*(?:(?:hoy|mañana|manana)\s+)?a\s+las?\s+\d{1,2}.*$',
+    r'^(?:evento|cita|reunión|reunion)(?:\s*:\s*|\s+(?=.*(?:\ba\s+las?\s+\d|\b\d{1,2}:\d{2}\b)))(.+)$',
     re.IGNORECASE,
 )
 EVENT_LIST_PATTERN = re.compile(r'^mis?\s+eventos?$', re.IGNORECASE)

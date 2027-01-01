@@ -15,10 +15,10 @@ Public API:
     Used directly by expense_batch to categorise individual items.
 
 """
-from datetime import date, timedelta
+from datetime import timedelta
 from app.db import client
 from app.handlers.summary import format_amount
-from app.handlers.utils import normalize
+from app.handlers.utils import normalize, today_local
 
 CATEGORY_KEYWORDS = {
     "comida": [
@@ -70,7 +70,7 @@ def map_category(description: str) -> str:
 
 
 def expense_history(user_id: str, days: int = 30) -> dict:
-    since = str(date.today() - timedelta(days=days))
+    since = str(today_local() - timedelta(days=days))
     result = (
         client.table("expenses")
         .select("category")
@@ -94,7 +94,7 @@ def save_expense(amount: float, description: str, user: dict) -> str:
         "amount": amount,
         "category": category,
         "note": description,
-        "date": str(date.today()),
+        "date": str(today_local()),
     }).execute()
 
     formatted = format_amount(amount)
