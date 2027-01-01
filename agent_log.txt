@@ -2,6 +2,23 @@
 
 ---
 
+## 2027-01-01 — Date parsing and local dates
+
+**Ask, never guess** — `parse_when()` returns a `problem` when a message names a
+date it can't resolve, and the router turns it into a question. With several
+dates, the one next to the clock wins; the rest belong to the title. Decision:
+a repeated question is cheaper than an event saved on the wrong day. A bare
+time with no date still means its next occurrence.
+
+**Year rollover** — A date without year that already passed moves to next year
+only within six months; otherwise it asks, since it is more likely a typo.
+
+**today_local()** — Replaces `date.today()` everywhere in `app/`. Expenses after
+21:00 in Santiago were saved with the next day's date on a UTC server. Rows
+already saved were not corrected.
+
+---
+
 ## 2026-06-05 — Pre-parking security review (6 parallel Sonnet agents)
 
 ### Context

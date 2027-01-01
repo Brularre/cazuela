@@ -17,7 +17,6 @@ AI dispatch:
     missing; router.route() then falls through to manual regex matching.
 """
 import warnings
-from datetime import date
 
 from app.db import client as db
 from app.copy import HELP_TEXT, _PANTRY_CATEGORIES
@@ -56,6 +55,7 @@ from app.handlers.recipes import (
     confirm_shopping_add,
     cancel_shopping_add,
 )
+from app.handlers.utils import today_local
 from app.handlers.modules import is_enabled, module_for_intent, MODULE_DISABLED_MSG
 
 
@@ -124,7 +124,7 @@ def _handle_confirm(user: dict) -> str:
             "amount": amount,
             "category": category,
             "note": note,
-            "date": str(date.today()),
+            "date": str(today_local()),
         }).execute()
     except Exception as e:
         warnings.warn(f"Expense insert failed: {e}")
@@ -171,7 +171,7 @@ def _handle_ambiguous_expense(amount: float, raw_message: str, user: dict) -> st
     context_id = mcp.send_context("expense", user["id"], {
         "raw_message": raw_message,
         "amount": amount,
-        "date": str(date.today()),
+        "date": str(today_local()),
         "note": None,
         "user_history": expense_history(user["id"]),
     })

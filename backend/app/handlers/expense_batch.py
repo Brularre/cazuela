@@ -17,11 +17,11 @@ Handles the "gasté/pagué N en el súper: X, Y, Z" three-step MCP flow:
 Uses expense_history from app.handlers.expenses for category-frequency context.
 """
 import warnings
-from datetime import date
 
 from app.db import client
 from app.handlers.expenses import expense_history
 from app.handlers.summary import format_amount
+from app.handlers.utils import today_local
 from app.mcp import client as mcp
 
 
@@ -35,7 +35,7 @@ def handle_batch_create(
             "raw_message": raw_message,
             "total_amount": total_amount,
             "items_csv": items_csv,
-            "date": str(date.today()),
+            "date": str(today_local()),
             "user_history": expense_history(user["id"]),
         },
     )
@@ -72,7 +72,7 @@ def handle_batch_confirm(context_id: str, user: dict) -> str:
     items = proposed.get("items", [])
     payload = ctx.get("payload", {})
     raw_message = payload.get("raw_message", "")
-    day = payload.get("date") or str(date.today())
+    day = payload.get("date") or str(today_local())
     try:
         for it in items:
             amt = float(it.get("amount", 0))

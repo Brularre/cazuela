@@ -17,8 +17,7 @@ TIEMPO
 
 CALENDARIO/RECORDATORIOS
   events.py     : add_event, list_events, delete_event,
-                  set_event_reminder (sets remind_at on an event),
-                  parse_event_time
+                  set_event_reminder (sets remind_at on an event)
   todos.py      : set_todo_reminder (sets remind_at on a todo)
   timeparse.py  : parse_time, extract_fragment, parse_iso
   reminders.py  : handle_snooze_reply (routes interactive button replies)
@@ -35,7 +34,7 @@ COMIDA
                         confirm_shopping_add, cancel_shopping_add
 
 SHARED
-  utils.py      : find_first_substring, normalize, parse_clp_amount
+  utils.py      : find_first_substring, normalize, parse_clp_amount, today_local
 """
 from app.handlers.expenses import save_expense, expense_history, map_category
 from app.handlers.budget import set_budget

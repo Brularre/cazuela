@@ -16,9 +16,20 @@ Public API:
     Parses a CLP amount string (dots as thousand separators).
     Returns None if the string contains a decimal point, which
     indicates a non-integer amount that shouldn't be treated as CLP.
+
+  today_local() -> date
+    Today in the configured timezone. Use it instead of date.today(),
+    which follows the server clock.
 """
 import unicodedata
+from datetime import date, datetime
+
+from app.config import TZ
 from app.patterns import _DECIMAL_RE
+
+
+def today_local() -> date:
+    return datetime.now(TZ).date()
 
 
 def normalize(text: str) -> str:
