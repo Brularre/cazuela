@@ -165,3 +165,18 @@ def test_digest_includes_both_sections():
     assert "Renovar seguro" in body
     assert "Recordatorios" in body
     assert "Pendientes" in body
+
+
+def test_telegram_user_gets_digest_without_window_notice():
+    users = [{"id": "u-1", "phone": None, "telegram_id": 111}]
+    db = _make_db(users=users, todos=[{"id": "t-1", "task": "Renovar seguro"}])
+    with patch("app.jobs.send_digest.client", db), \
+         patch("app.jobs.send_digest.send_interactive") as mock_buttons, \
+         patch("app.jobs.send_digest.send_text", return_value=True) as mock_send:
+        from app.jobs.send_digest import main
+        main()
+    mock_buttons.assert_not_called()
+    recipient, body = mock_send.call_args[0]
+    assert recipient == "telegram:111"
+    assert "Renovar seguro" in body
+    assert "se reactivan" not in body

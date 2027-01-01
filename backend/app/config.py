@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     meta_access_token: str = ""
     meta_webhook_verify_token: str = ""
     meta_skip_validation: bool = False
+    telegram_bot_token: str = ""
+    telegram_allowed_users: str = ""
     anthropic_api_key: str = ""
     use_ai_agent: bool = False
     dashboard_url: str = ""

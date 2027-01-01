@@ -5,6 +5,7 @@ import io
 import json
 import warnings
 import requests
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Header, Request, Response, HTTPException
 from fastapi.responses import StreamingResponse
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
@@ -18,12 +19,23 @@ from app.routes.auth import router as auth_router
 from app.routes.calendar import router as calendar_router
 from app.routes.dashboard import router as dashboard_router
 from app.routes.export_import import router as export_import_router
+from app.routes.telegram import router as telegram_router
+from app.telegram import register_webhook
 
-app = FastAPI(title="Cazuela")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    register_webhook()
+    yield
+
+
+app = FastAPI(title="Cazuela", lifespan=lifespan)
 app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
 
 if not settings.session_secret:
     warnings.warn("SESSION_SECRET is not set — dashboard auth will return 401 for all requests")
+if settings.telegram_bot_token and not settings.telegram_allowed_users:
+    warnings.warn("TELEGRAM_ALLOWED_USERS is not set — the Telegram bot will not let anyone in")
 if not settings.meta_app_secret and not settings.meta_skip_validation:
     warnings.warn("META_APP_SECRET is not set — /webhook will reject all requests")
 if settings.meta_skip_validation:
@@ -35,6 +47,7 @@ app.include_router(auth_router)
 app.include_router(calendar_router)
 app.include_router(dashboard_router)
 app.include_router(export_import_router)
+app.include_router(telegram_router)
 
 
 @app.get("/health")

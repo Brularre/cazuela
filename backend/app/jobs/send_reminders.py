@@ -13,6 +13,7 @@ Entrypoint: python -m app.jobs.send_reminders
 Railway schedule: cron */15 * * * * (every 15 minutes).
 
 Delivery notes:
+  - Telegram users have no window; the rest of this note is WhatsApp.
   - Uses send_interactive, which only works inside the 24-hour window
     opened by the morning digest. On failure the row is retried
     automatically on the next 15-minute pass once the window reopens.
@@ -27,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 
 from app.config import TZ as _TZ
 from app.db import client
-from app.notify import send_interactive
+from app.notify import recipient_for, send_interactive
 
 
 def _recordatorios_enabled(user_id: str) -> bool:
@@ -56,15 +57,15 @@ def _due_rows(table: str, title_field: str) -> list[dict]:
     return result.data or []
 
 
-def _phone_for_user(user_id: str) -> str | None:
+def _recipient_for_user(user_id: str) -> str | None:
     result = (
         client.table("users")
-        .select("phone")
+        .select("*")
         .eq("id", user_id)
         .execute()
     )
     rows = result.data or []
-    return rows[0]["phone"] if rows else None
+    return recipient_for(rows[0]) if rows else None
 
 
 def _mark_sent(table: str, row_id: str) -> None:
@@ -116,8 +117,8 @@ def main() -> None:
                 skipped += 1
                 continue
 
-            phone = _phone_for_user(user_id)
-            if not phone:
+            recipient = _recipient_for_user(user_id)
+            if not recipient:
                 skipped += 1
                 continue
 
@@ -127,7 +128,7 @@ def main() -> None:
                 {"id": f"snooze:{table}:{row_id}:30", "title": "Posponer 30 min"},
                 {"id": f"done:{table}:{row_id}", "title": "Listo"},
             ]
-            ok = send_interactive(phone, f"⏰ {title}", buttons)
+            ok = send_interactive(recipient, f"⏰ {title}", buttons)
             if ok:
                 if row.get("recur"):
                     _advance_recur(table, row_id, row["remind_at"], row["recur"])

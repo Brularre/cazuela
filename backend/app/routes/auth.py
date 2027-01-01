@@ -7,9 +7,11 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from app.config import settings
 from app.db import client
-from app.notify import send_text
+from app.login_links import consume_login_token
+from app.notify import recipient_for, send_text
 
 _PHONE_RE = re.compile(r'^\+\d{7,15}$')
+_MAX_CODES_PER_HOUR = 5
 
 
 router = APIRouter(prefix="/auth")
@@ -24,6 +26,27 @@ class OTPVerify(BaseModel):
     code: str
 
 
+class LoginLink(BaseModel):
+    token: str
+
+
+def _session_response(user_id: str) -> JSONResponse:
+    payload = {
+        "user_id": user_id,
+        "exp": datetime.now(timezone.utc) + timedelta(days=30),
+    }
+    response = JSONResponse({"ok": True})
+    response.set_cookie(
+        key="session",
+        value=jwt.encode(payload, settings.session_secret, algorithm="HS256"),
+        httponly=True,
+        samesite="strict",
+        secure=settings.cookie_secure,
+        max_age=60 * 60 * 24 * 30,
+    )
+    return response
+
+
 @router.post("/request-otp")
 def request_otp(body: OTPRequest):
     phone = body.phone
@@ -31,11 +54,12 @@ def request_otp(body: OTPRequest):
     if not _PHONE_RE.match(phone):
         return {"ok": True}
 
-    result = client.table("users").select("id").eq("phone", phone).execute()
+    result = client.table("users").select("*").eq("phone", phone).execute()
     if not result.data:
         return {"ok": True}
 
-    sixty_ago = (datetime.now(timezone.utc) - timedelta(seconds=60)).isoformat()
+    now = datetime.now(timezone.utc)
+    sixty_ago = (now - timedelta(seconds=60)).isoformat()
     recent = (
         client.table("otp_codes")
         .select("id")
@@ -47,10 +71,21 @@ def request_otp(body: OTPRequest):
     if recent.data:
         return {"ok": True}
 
+    last_hour = (
+        client.table("otp_codes")
+        .select("id")
+        .eq("phone", phone)
+        .gt("created_at", (now - timedelta(hours=1)).isoformat())
+        .execute()
+    )
+    if len(last_hour.data or []) >= _MAX_CODES_PER_HOUR:
+        return {"ok": True}
+
     code = str(secrets.randbelow(900000) + 100000)
-    expires_at = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
+    expires_at = (now + timedelta(minutes=10)).isoformat()
 
     try:
+        client.table("otp_codes").update({"used": True}).eq("phone", phone).eq("used", False).execute()
         client.table("otp_codes").insert({
             "phone": phone,
             "code": code,
@@ -59,7 +94,7 @@ def request_otp(body: OTPRequest):
     except Exception:
         return {"ok": True}
 
-    send_text(phone, f"Tu código de acceso a Cazuela: {code}")
+    send_text(recipient_for(result.data[0]), f"Tu código de acceso a Cazuela: {code}")
 
     return {"ok": True}
 
@@ -100,22 +135,12 @@ def verify_otp(body: OTPVerify):
     user_result = client.table("users").select("id").eq("phone", phone).execute()
     if not user_result.data:
         raise HTTPException(status_code=401)
-    user_id = user_result.data[0]["id"]
+    return _session_response(user_result.data[0]["id"])
 
-    payload = {
-        "phone": phone,
-        "user_id": user_id,
-        "exp": datetime.now(timezone.utc) + timedelta(days=30),
-    }
-    token = jwt.encode(payload, settings.session_secret, algorithm="HS256")
 
-    response = JSONResponse({"ok": True})
-    response.set_cookie(
-        key="session",
-        value=token,
-        httponly=True,
-        samesite="strict",
-        secure=settings.cookie_secure,
-        max_age=60 * 60 * 24 * 30,
-    )
-    return response
+@router.post("/login-link")
+def login_link(body: LoginLink):
+    user_id = consume_login_token(body.token)
+    if not user_id:
+        raise HTTPException(status_code=401)
+    return _session_response(user_id)

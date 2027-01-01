@@ -9,6 +9,8 @@ Railway schedule: cron 0 13 * * * (13:00 UTC = 9:00 AM America/Santiago
 standard time; adjust manually for DST if needed).
 
 Delivery notes:
+  - Telegram users get plain text: there is no window to keep open, so no
+    button and no explanation. The notes below are about WhatsApp.
   - send_interactive() only works inside Meta's 24-hour customer-service
     window. A False return means the window was closed; the user resumes
     by messaging Cazuela next time. This is the accepted failure mode —
@@ -21,7 +23,7 @@ from datetime import datetime, timezone
 
 from app.config import TZ as _TZ
 from app.db import client
-from app.notify import send_interactive
+from app.notify import is_telegram, recipient_for, send_interactive, send_text
 
 _EXPLANATION = (
     "_Cazuela te saluda cada mañana para mantener activos tus "
@@ -100,7 +102,7 @@ def _open_todos(user_id: str, exclude_ids: frozenset = frozenset()) -> list[str]
     return [r["task"] for r in (result.data or []) if r["id"] not in exclude_ids]
 
 
-def _build_body(reminders: list[dict], todos: list[str]) -> str:
+def _build_body(reminders: list[dict], todos: list[str], explain: bool = True) -> str:
     parts = ["☀️ Buenos días"]
     if reminders:
         parts.append("\n⏰ *Recordatorios de hoy:*")
@@ -110,12 +112,13 @@ def _build_body(reminders: list[dict], todos: list[str]) -> str:
         parts.append("\n📋 *Pendientes:*")
         for t in todos:
             parts.append(f"• {t}")
-    parts.append(f"\n{_EXPLANATION}")
+    if explain:
+        parts.append(f"\n{_EXPLANATION}")
     return "\n".join(parts)
 
 
 def _all_users() -> list[dict]:
-    result = client.table("users").select("id, phone").execute()
+    result = client.table("users").select("*").execute()
     return result.data or []
 
 
@@ -128,7 +131,10 @@ def main() -> None:
 
     for user in users:
         user_id = user["id"]
-        phone = user["phone"]
+        recipient = recipient_for(user)
+
+        if not recipient:
+            continue
 
         if not _recordatorios_enabled(user_id):
             skipped_disabled += 1
@@ -141,8 +147,10 @@ def main() -> None:
             skipped_empty += 1
             continue
 
-        body = _build_body(reminders, todos)
-        ok = send_interactive(phone, body, ["Continuar"])
+        if is_telegram(recipient):
+            ok = send_text(recipient, _build_body(reminders, todos, explain=False))
+        else:
+            ok = send_interactive(recipient, _build_body(reminders, todos), ["Continuar"])
         if ok:
             sent += 1
         else:
@@ -150,7 +158,7 @@ def main() -> None:
 
     warnings.warn(
         f"send_digest complete: sent={sent} skipped_empty={skipped_empty} "
-        f"skipped_disabled={skipped_disabled} window_closed={failed}",
+        f"skipped_disabled={skipped_disabled} failed={failed}",
         stacklevel=1,
     )
 

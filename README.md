@@ -1,6 +1,6 @@
 # Cazuela
 
-A personal life assistant accessible via WhatsApp.
+A personal life assistant accessible via Telegram or WhatsApp.
 Send natural language messages in Spanish — Cazuela logs
 expenses, tracks todos, manages your pantry, plans meals,
 and more.
@@ -35,8 +35,8 @@ Includes MCP benchmark results and full agent iteration log.
 
 A Next.js dashboard at `localhost:3000` shows expenses,
 budget bar, todos, pantry, shopping list, recipes, and
-weekly meal planner. Auth via WhatsApp OTP + session
-cookie.
+weekly meal planner. Auth via one-time Telegram link or
+WhatsApp OTP + session cookie.
 
 ## Tech Stack
 
@@ -47,6 +47,7 @@ cookie.
 - **MCP:** Internal propose→confirm/rollback context
   staging module (`backend/app/mcp/`)
 - **Database:** Supabase (managed Postgres)
+- **Telegram:** Bot API (webhook)
 - **WhatsApp:** Meta WhatsApp Cloud API (graph.facebook.com v19.0)
 
 ---
@@ -77,6 +78,12 @@ Edit `.env` and fill in your values:
 ```
 SUPABASE_URL=https://xxxx.supabase.co
 SUPABASE_KEY=your-service-role-key
+
+# Telegram (see "Connecting Telegram")
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_ALLOWED_USERS=
+
+# WhatsApp (optional if you use Telegram)
 META_APP_SECRET=your-meta-app-secret
 META_PHONE_NUMBER_ID=your-phone-number-id
 META_ACCESS_TOKEN=your-access-token
@@ -91,14 +98,21 @@ ANTHROPIC_API_KEY=your-anthropic-key
 ### 3. Set up Supabase
 
 Create a new Supabase project, open the SQL editor, and run
-`backend/migrations/00_bootstrap.sql`. That single file creates
-every table the app needs.
+these files from `backend/migrations/`, in this order:
 
-(The other `.sql` files in that folder are the historical
-per-feature migrations from this project's deploy — you do not
-need to run them on a fresh project.)
+1. `00_bootstrap.sql`
+2. `onboarding_migration.sql`
+3. `calendar_modules_migration.sql`
+4. `reminders_migration.sql`
+5. `recur_migration.sql`
+6. `telegram_migration.sql`
 
-### 4. Create your first user
+(The other `.sql` files are the history of this project's own deploy
+and are not needed on a fresh project.)
+
+### 4. Create your first user (WhatsApp only)
+
+With Telegram, skip this step: the bot creates the account.
 
 The app only sends OTPs to phone numbers that already exist in
 the `users` table. To log yourself in for the first time, insert
@@ -160,6 +174,35 @@ docker-compose build --build-arg BACKEND_URL=https://your-backend.up.railway.app
 
 ---
 
+## Connecting Telegram
+
+The backend needs a public https URL.
+
+1. Run `backend/migrations/telegram_migration.sql` in the Supabase SQL
+   editor **before** setting the variables below.
+2. In Telegram, talk to [@BotFather](https://t.me/BotFather), send
+   `/newbot` and copy the token it gives you.
+3. Set these on the backend and redeploy. On startup it registers the
+   webhook by itself.
+   - `TELEGRAM_BOT_TOKEN`: the token from BotFather
+   - `BACKEND_URL`: public https URL of the backend
+   - `DASHBOARD_URL`: public URL of the dashboard
+4. Write anything to your bot. It answers that it is private and gives
+   you your id.
+5. Set `TELEGRAM_ALLOWED_USERS` to that id and redeploy. If you already
+   have an account from WhatsApp, add its phone **now**, before writing
+   again, to keep your data: `123456789:+56912345678`. Separate several
+   people with commas.
+6. Set `TELEGRAM_BOT_TOKEN` on both cron services too, or reminders will
+   not go out.
+
+Only ids in `TELEGRAM_ALLOWED_USERS` can use the bot. To enter the
+dashboard, send `tablero`: you get a link that works once and expires in
+10 minutes. Once an account is linked to Telegram, its reminders, daily
+digest and login codes go there instead of WhatsApp.
+
+---
+
 ## Connecting Meta WhatsApp
 
 Cazuela uses the Meta WhatsApp Cloud API.
@@ -196,9 +239,9 @@ python replay.py fixtures/mcp_snapshots/expense_comida.json \
 - Run migration: `backend/migrations/reminders_migration.sql`
 - Create Railway cron service: `python -m app.jobs.send_digest` on `0 13 * * *`
 - Create Railway cron service: `python -m app.jobs.send_reminders` on `*/15 * * * *`
-- Ensure both cron services have: `SUPABASE_URL`, `SUPABASE_KEY`, `META_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID`
-- Open the 24h WhatsApp window by sending any user message
-- Verify: one digest with `Continuar`, then one due reminder arrives and flips `remind_sent=true`
+- Ensure both cron services have: `SUPABASE_URL`, `SUPABASE_KEY`, `TELEGRAM_BOT_TOKEN` and/or `META_ACCESS_TOKEN` + `META_PHONE_NUMBER_ID`
+- WhatsApp only: open the 24h window by sending any user message
+- Verify: one digest (with a `Continuar` button on WhatsApp), then one due reminder arrives and flips `remind_sent=true`
 
 ---
 
