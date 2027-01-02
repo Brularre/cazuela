@@ -15,6 +15,12 @@ import styles from "../styles/dashboard.module.css";
 export default function Dashboard({ data, error }) {
   const router = useRouter();
   const [showSettings, setShowSettings] = useState(false);
+  const [comprasVersion, setComprasVersion] = useState(0);
+
+  async function refreshCompras() {
+    await router.replace(router.asPath, undefined, { scroll: false });
+    setComprasVersion(v => v + 1);
+  }
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
@@ -32,10 +38,10 @@ export default function Dashboard({ data, error }) {
       )}
       <main className={styles.main}>
         {(data.modulos?.dinero !== false) && <ExpensesSection gastos={data.gastos} />}
-        {(data.modulos?.despensa !== false) && <ShoppingSection compras={data.compras} />}
+        {(data.modulos?.despensa !== false) && <ShoppingSection key={comprasVersion} compras={data.compras} />}
         {(data.modulos?.tiempo !== false) && <TodosSection pendientes={data.pendientes} />}
         {(data.modulos?.tiempo !== false) && <WaitingSection esperando={data.esperando} />}
-        {(data.modulos?.despensa !== false) && <PantrySection despensa={data.despensa} />}
+        {(data.modulos?.despensa !== false) && <PantrySection despensa={data.despensa} onBasicsSaved={refreshCompras} />}
         {(data.modulos?.calendario !== false) && <CalendarSection eventos={data.eventos} icalUrl={data.ical_url} />}
         {(data.modulos?.comida !== false) && <RecipesSection recetas={data.recetas} />}
         {(data.modulos?.comida !== false) && <MealPlanSection plan={data.plan} recetas={data.recetas} />}

@@ -193,3 +193,16 @@ Removed dead tests for `check_item` function (3 in test_handlers.py, 5 in test_r
 that were causing TypeError.
 
 All 498 backend tests + 23 frontend tests now pass.
+
+## Basic pantry modal
+
+**Batch insert ignores duplicates** — `POST /dashboard/pantry/batch` upserts with
+`ignore_duplicates=True`, unlike `POST /dashboard/pantry`, which overwrites.
+Decision: a starter list must never reset stock the user already tracks.
+
+**One number per product** — the modal asks for the desired quantity and a
+`Lo tengo` / `Me falta` toggle (stock = desired, or 0) instead of two numbers.
+Decision: faster to fill in; exact stock can be adjusted later in the table.
+
+**Product list lives in the frontend** — `frontend/components/pantryBasics.js`.
+Decision: only the dashboard uses it; no table or migration needed.

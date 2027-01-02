@@ -418,6 +418,31 @@ def create_pantry_item(body: PantryItemIn, uid: str = Depends(require_auth)):
     return {"ok": True, "id": result.data[0]["id"]}
 
 
+class PantryBatchItem(BaseModel):
+    item: str = Field(min_length=1, max_length=100)
+    desired_quantity: int = Field(ge=1, le=9999)
+    current_quantity: int = Field(ge=0, le=9999)
+    category: Literal["cocina", "baño", "otros"] = "otros"
+
+
+class PantryBatchIn(BaseModel):
+    items: list[PantryBatchItem] = Field(min_length=1, max_length=100)
+
+
+@router.post("/pantry/batch")
+def create_pantry_batch(body: PantryBatchIn, uid: str = Depends(require_auth)):
+    """Adds new items only. Items already in the pantry keep their quantities."""
+    rows = [
+        {**i.model_dump(), "item": normalize(i.item), "user_id": uid}
+        for i in body.items
+    ]
+    result = client.table("pantry").upsert(
+        rows, on_conflict="user_id,item", ignore_duplicates=True
+    ).execute()
+    fields = ("id", "item", "current_quantity", "desired_quantity", "category")
+    return {"ok": True, "items": [{f: r[f] for f in fields} for r in result.data or []]}
+
+
 class ShoppingListItemIn(BaseModel):
     item: str = Field(min_length=1, max_length=100)
     source: str = Field(default="manual", max_length=50)

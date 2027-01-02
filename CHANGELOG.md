@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added (Basic pantry)
+- **Basic pantry modal** — an empty pantry in the dashboard offers 29 common products with adjustable quantities. Products can be removed, or marked `Me falta` to send them to the shopping list. `POST /dashboard/pantry/batch` saves them without touching existing items.
+- **Exact pantry match first** — `usé té` or `usé sal` could pick `aceite` or `salsa de tomate`. The exact name now wins over partial matches.
+
 ### Added (Telegram)
 - **Telegram channel** — `POST /telegram/webhook` routes private messages and reminder buttons through the same router as WhatsApp. The webhook registers itself on startup. Needs `telegram_migration.sql`.
 - **Access list** — only ids in `TELEGRAM_ALLOWED_USERS` can use the bot; `id:+phone` links an existing WhatsApp account.

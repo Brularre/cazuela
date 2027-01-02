@@ -433,3 +433,43 @@ class TestMealPlanRoutes:
         assert data["added"] == []
         assert len(data["confirm"]) == 1
         assert data["confirm"][0]["item"] == "pollo"
+
+
+def _post_batch(pantry, items):
+    with patch("app.routes.dashboard.client", _pantry_db(pantry)), \
+         patch("app.middleware.auth.settings") as s:
+        s.session_secret = TEST_SECRET
+        return client.post("/dashboard/pantry/batch", json={"items": items}, cookies=_authed_cookies())
+
+
+def test_pantry_batch_keeps_existing_items_and_returns_added():
+    pantry = MagicMock()
+    pantry.upsert.return_value.execute.return_value.data = [{
+        "id": "p-1", "user_id": "u", "item": "te",
+        "current_quantity": 0, "desired_quantity": 2, "category": "cocina",
+    }]
+    res = _post_batch(pantry, [
+        {"item": "Té", "desired_quantity": 2, "current_quantity": 0, "category": "cocina"},
+        {"item": "Jabón", "desired_quantity": 1, "current_quantity": 1, "category": "baño"},
+    ])
+    assert res.status_code == 200
+    assert res.json()["items"] == [{
+        "id": "p-1", "item": "te", "current_quantity": 0, "desired_quantity": 2, "category": "cocina",
+    }]
+    rows = pantry.upsert.call_args[0][0]
+    assert [r["item"] for r in rows] == ["te", "jabon"]
+    assert all(r["user_id"] for r in rows)
+    assert pantry.upsert.call_args.kwargs == {"on_conflict": "user_id,item", "ignore_duplicates": True}
+
+
+def test_pantry_batch_rejects_invalid_input():
+    valid = {"item": "arroz", "desired_quantity": 1, "current_quantity": 1}
+    for items in ([], [{**valid, "desired_quantity": 0}], [{**valid, "current_quantity": -1}], [{**valid, "item": ""}]):
+        pantry = MagicMock()
+        assert _post_batch(pantry, items).status_code == 422
+        pantry.upsert.assert_not_called()
+
+
+def test_pantry_batch_requires_auth():
+    res = client.post("/dashboard/pantry/batch", json={"items": []})
+    assert res.status_code == 401

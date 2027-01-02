@@ -308,3 +308,13 @@ def test_elegir_pantry_category_follows_despensa_module(saved_items, disabled, s
     with patch("app.router.is_enabled", side_effect=lambda user, module: module != disabled):
         route("elegir 1", FAKE_USER)
     assert saved_items.called is saves
+
+
+def test_find_pantry_item_prefers_exact_name():
+    from app.handlers.pantry import _find_pantry_item
+
+    items = [{"item": "aceite"}, {"item": "salsa de tomate"}, {"item": "te"}, {"item": "detergente"}, {"item": "sal"}]
+    assert _find_pantry_item(items, "té")["item"] == "te"
+    assert _find_pantry_item(items, "sal")["item"] == "sal"
+    assert _find_pantry_item(items, "detergente")["item"] == "detergente"
+    assert _find_pantry_item(items, "salsa")["item"] == "salsa de tomate"
