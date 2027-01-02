@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import pytest
 from app.mcp.agent import _infer_pantry_category, _propose_pantry_add_batch
 from app.handlers import pantry_shopping
@@ -247,3 +249,14 @@ def test_router_necesito_comprar_triggers_mcp(db_store, monkeypatch):
     reply = route("necesito comprar shampoo", FAKE_USER)
     assert "shampoo" in reply
     assert "despensa" in reply.lower() or "lista" in reply.lower()
+
+
+@pytest.mark.parametrize("word", ["sí", "si", "ok", "dale", "va", "listo", "confirmar"])
+def test_confirm_words_ask_where_instead_of_saving_expense(db_store, word):
+    with patch("app.dispatch.db") as mock_db:
+        route("necesito comprar pan", FAKE_USER)
+        reply = route(word, FAKE_USER)
+        mock_db.table.assert_not_called()
+    assert "despensa" in reply
+    assert "lista" in reply
+    assert "pan" in route("lista", FAKE_USER)
