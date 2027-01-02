@@ -89,7 +89,8 @@ Indexes: (remind_at) where remind_sent = false
 
 Manual shopping list for one-off items (not pantry staples).
 Separate from pantry: items here are not stock-tracked.
-Dashboard compras section shows both sources side by side.
+Dashboard compras section shows both sources. An item that matches a low
+pantry item is merged into its row, and restocking it checks both.
 
 | Column | Type | Notes |
 |--------|------|-------|

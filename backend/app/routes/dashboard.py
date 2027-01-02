@@ -17,6 +17,49 @@ router = APIRouter(prefix="/dashboard")
 DAY_LABELS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
 
 
+def _item_key(item: str) -> str:
+    return normalize(item.strip())
+
+
+def _merge_shopping(low_pantry: list[dict], listed: list[dict]) -> list[dict]:
+    """One row per product: listed items that match a low pantry item add their amount to its row."""
+    compras = [
+        {
+            "id": i["id"],
+            "item": i["item"],
+            "current_quantity": i["current_quantity"],
+            "desired_quantity": i["desired_quantity"],
+            "category": i["category"],
+            "source": "pantry",
+            "requested": [],
+        }
+        for i in low_pantry
+    ]
+    by_key = {_item_key(c["item"]): c for c in compras}
+    for r in listed:
+        amount = {"quantity": r.get("quantity"), "unit": r.get("unit")}
+        match = by_key.get(_item_key(r["item"]))
+        if match is None:
+            compras.append({"id": r["id"], "item": r["item"], **amount, "source": "lista"})
+        elif amount["quantity"]:
+            match["requested"].append(amount)
+    return compras
+
+
+def _check_listed(uid: str, items: list[str]) -> None:
+    keys = {_item_key(i) for i in items}
+    listed = (
+        client.table("shopping_list")
+        .select("id, item")
+        .eq("user_id", uid)
+        .eq("checked", False)
+        .execute()
+    ).data or []
+    ids = [r["id"] for r in listed if _item_key(r["item"]) in keys]
+    if ids:
+        client.table("shopping_list").update({"checked": True}).in_("id", ids).eq("user_id", uid).execute()
+
+
 
 @router.get("")
 def get_dashboard(uid: str = Depends(require_auth)):
@@ -107,19 +150,6 @@ def get_dashboard(uid: str = Depends(require_auth)):
     )
     pantry_items = pantry_result.data or []
 
-    compras = [
-        {
-            "id": i["id"],
-            "item": i["item"],
-            "current_quantity": i["current_quantity"],
-            "desired_quantity": i["desired_quantity"],
-            "category": i["category"],
-            "source": "pantry",
-        }
-        for i in pantry_items
-        if i["current_quantity"] < i["desired_quantity"]
-    ]
-
     lista_result = (
         client.table("shopping_list")
         .select("id, item, quantity, unit")
@@ -128,10 +158,10 @@ def get_dashboard(uid: str = Depends(require_auth)):
         .order("id")
         .execute()
     )
-    compras += [
-        {"id": r["id"], "item": r["item"], "quantity": r.get("quantity"), "unit": r.get("unit"), "source": "lista"}
-        for r in (lista_result.data or [])
-    ]
+    compras = _merge_shopping(
+        [i for i in pantry_items if i["current_quantity"] < i["desired_quantity"]],
+        lista_result.data or [],
+    )
 
     despensa = {"cocina": [], "baño": [], "otros": []}
     for i in pantry_items:
@@ -485,12 +515,15 @@ def restock_all(uid: str = Depends(require_auth)):
 
     items = (
         client.table("pantry")
-        .select("id, desired_quantity, current_quantity")
+        .select("id, item, desired_quantity, current_quantity")
         .eq("user_id", uid)
         .execute()
     ).data or []
-    for i in [x for x in items if x["current_quantity"] < x["desired_quantity"]]:
+    low = [x for x in items if x["current_quantity"] < x["desired_quantity"]]
+    for i in low:
         client.table("pantry").update({"current_quantity": i["desired_quantity"]}).eq("id", i["id"]).execute()
+    if low:
+        _check_listed(uid, [i["item"] for i in low])
     return {"ok": True}
 
 
@@ -951,7 +984,7 @@ def restock_pantry_item(item_id: str, uid: str = Depends(require_auth)):
 
     result = (
         client.table("pantry")
-        .select("desired_quantity")
+        .select("item, desired_quantity")
         .eq("id", item_id)
         .eq("user_id", uid)
         .execute()
@@ -960,4 +993,5 @@ def restock_pantry_item(item_id: str, uid: str = Depends(require_auth)):
         raise HTTPException(status_code=404)
     desired = result.data[0]["desired_quantity"]
     client.table("pantry").update({"current_quantity": desired}).eq("id", item_id).eq("user_id", uid).execute()
+    _check_listed(uid, [result.data[0]["item"]])
     return {"ok": True}

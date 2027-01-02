@@ -2,6 +2,10 @@ import { useState } from "react";
 import CollapsibleSection from "./CollapsibleSection.jsx";
 import styles from "../styles/ShoppingSection.module.css";
 
+function formatAmount({ quantity, unit }) {
+  return [quantity, unit].filter(Boolean).join(" ");
+}
+
 export default function ShoppingSection({ compras: initial }) {
   const [items, setItems] = useState(initial || []);
 
@@ -45,11 +49,14 @@ export default function ShoppingSection({ compras: initial }) {
                   {i.item.charAt(0).toUpperCase() + i.item.slice(1)}
                 </span>
                 {i.source === "pantry" && (
-                  <span className={styles.qty}>{i.current_quantity}/{i.desired_quantity}</span>
+                  <span className={styles.qty}>
+                    {i.requested?.length > 0 && `${i.requested.map(formatAmount).join(" + ")} · `}
+                    {i.current_quantity}/{i.desired_quantity}
+                  </span>
                 )}
                 {i.source === "lista" && (i.quantity || i.unit) && (
                   <span className={styles.qty}>
-                    {[i.quantity, i.unit].filter(Boolean).join(" ")}
+                    {formatAmount(i)}
                   </span>
                 )}
                 <button

@@ -17,6 +17,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Welcome message** — the last onboarding message now mentions reminders and `tablero`.
 
 ### Fixed
+- **Duplicated products in the shopping list** — a product below its pantry minimum that was also on the list (from the meal plan or added by hand) appeared twice in the dashboard. It now appears once, with the amount the recipes need, and `Compré` clears both.
 - **Pantry category choice** — after `despensa arroz 2`, `elegir 1` never found the pending item, so nothing was saved. It now saves the item, also when the `comida` module is off. `sí` repeats the category question, and `cancelar` discards the item.
 - **$0 expense from the pantry** — answering `sí` or `confirmar` after `necesito comprar pan` saved a $0 expense. Cazuela now asks again for `despensa` or `lista`, and only a pending expense can be saved as one.
 - An unused login code no longer blocks the following ones. Codes are now capped at 5 per hour per phone.

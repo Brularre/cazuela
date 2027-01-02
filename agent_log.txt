@@ -194,6 +194,13 @@ that were causing TypeError.
 
 All 498 backend tests + 23 frontend tests now pass.
 
+## Duplicated products in the shopping list
+
+**Merge when reading, not when generating** — the dashboard joins low pantry items and
+listed items by normalized name. Skipping the insert in the meal plan would have lost the
+recipe amount, hidden the product from `lista` in the chat, and left older duplicates.
+Restocking from the dashboard also checks the matching listed items, or they would reappear.
+
 ## Basic pantry modal
 
 **Batch insert ignores duplicates** — `POST /dashboard/pantry/batch` upserts with
