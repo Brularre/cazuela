@@ -511,9 +511,6 @@ def delete_pantry_item(item_id: str, uid: str = Depends(require_auth)):
     return {"ok": True}
 
 
-PLAN_DAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
-
-
 class RecipeIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     servings: int = Field(default=2, ge=1, le=100)
@@ -546,66 +543,15 @@ def create_recipe_dashboard(body: RecipeIn, uid: str = Depends(require_auth)):
 
 class RecipeBatchItem(RecipeIn):
     ingredients: list[RecipeIngredientIn] = Field(min_length=1, max_length=50)
-    day_of_week: str | None = None
-    slot_name: str | None = Field(default=None, max_length=50)
-
-    @field_validator("day_of_week")
-    @classmethod
-    def validate_day(cls, v):
-        if v is not None and v not in PLAN_DAYS:
-            raise ValueError("Invalid day_of_week")
-        return v
 
 
 class RecipeBatchIn(BaseModel):
     recipes: list[RecipeBatchItem] = Field(min_length=1, max_length=50)
-    week_start: date | None = None
-
-    @field_validator("week_start")
-    @classmethod
-    def validate_monday(cls, v):
-        if v is not None and v.weekday() != 0:
-            raise ValueError("week_start must be a Monday")
-        return v
-
-
-def _fill_empty_plan_cells(uid: str, week_start: date, recipes: list[RecipeBatchItem], ids: dict) -> None:
-    plan = _get_or_create_plan(uid, week_start)
-    slots = plan.get("slots") or ["almuerzo", "cena"]
-    entries = (
-        client.table("meal_plan_entries")
-        .select("id, day_of_week, slot_name, recipe_id")
-        .eq("meal_plan_id", plan["id"])
-        .execute()
-    ).data or []
-    taken = {(e["day_of_week"], e["slot_name"]) for e in entries if e["recipe_id"]}
-    rows = {}
-    for r in recipes:
-        cell = (r.day_of_week, r.slot_name)
-        if r.day_of_week and r.slot_name in slots and cell not in taken:
-            rows.setdefault(cell, {
-                "meal_plan_id": plan["id"],
-                "day_of_week": r.day_of_week,
-                "slot_name": r.slot_name,
-                "recipe_id": ids[normalize(r.name.strip())],
-            })
-    if not rows:
-        return
-    orphaned = [
-        e["id"] for e in entries
-        if not e["recipe_id"] and (e["day_of_week"], e["slot_name"]) in rows
-    ]
-    if orphaned:
-        client.table("meal_plan_entries").delete().in_("id", orphaned).execute()
-    client.table("meal_plan_entries").insert(list(rows.values())).execute()
 
 
 @router.post("/recipes/batch")
 def create_recipe_batch(body: RecipeBatchIn, uid: str = Depends(require_auth)):
-    """Adds new recipes only, and plans them in empty cells when week_start is given.
-
-    If a later step fails, the new recipes are deleted so the user can retry.
-    """
+    """Adds new recipes only. If saving ingredients fails, the new recipes are deleted."""
     existing = client.table("recipes").select("name").eq("user_id", uid).execute().data or []
     owned = {normalize(r["name"].strip()) for r in existing}
     new = {}
@@ -631,8 +577,6 @@ def create_recipe_batch(body: RecipeBatchIn, uid: str = Depends(require_auth)):
             }
             for key, r in new.items() for i in r.ingredients
         ]).execute().data or []
-        if body.week_start:
-            _fill_empty_plan_cells(uid, body.week_start, list(new.values()), ids)
     except Exception:
         client.table("recipes").delete().in_("id", [r["id"] for r in created]).eq("user_id", uid).execute()
         raise
@@ -726,6 +670,9 @@ def delete_ingredient_dashboard(
         raise HTTPException(status_code=404)
     client.table("recipe_ingredients").delete().eq("id", ing_id).eq("recipe_id", recipe_id).execute()
     return {"ok": True}
+
+
+PLAN_DAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
 
 class MealPlanEntryIn(BaseModel):

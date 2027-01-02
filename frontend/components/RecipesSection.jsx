@@ -15,10 +15,10 @@ export default function RecipesSection({ recetas: initial, despensa, onBasicsSav
   const closeBasics = useCallback(() => setShowBasics(false), []);
   const basics = missingRecipes(recipes);
 
-  function handleBasicsSaved(added, weekStart) {
+  function handleBasicsSaved(added) {
     setRecipes(prev => [...prev, ...added].sort((a, b) => a.name.localeCompare(b.name)));
     setShowBasics(false);
-    onBasicsSaved?.(weekStart);
+    onBasicsSaved?.();
   }
 
   function getNewIng(recipeId) {
@@ -159,9 +159,9 @@ export default function RecipesSection({ recetas: initial, despensa, onBasicsSav
     >
       {recipes.length === 0 && (
         <div className={styles.starter}>
-          <p>No tienes recetas. Parte con las de una semana típica chilena, hechas para la despensa básica.</p>
+          <p>No tienes recetas. Elige las que quieras de una lista de platos básicos, conectada con tu despensa.</p>
           <button type="button" className={styles.starterBtn} onClick={() => setShowBasics(true)}>
-            Ver recetas básicas
+            Elegir recetas básicas
           </button>
         </div>
       )}

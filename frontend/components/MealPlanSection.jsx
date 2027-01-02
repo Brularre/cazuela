@@ -5,7 +5,7 @@ import styles from "../styles/MealPlanSection.module.css";
 const DAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 const DAY_LABELS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
-export function getMonday(d) {
+function getMonday(d) {
   const date = new Date(d);
   const day = date.getDay();
   const diff = date.getDate() - day + (day === 0 ? -6 : 1);
@@ -14,19 +14,19 @@ export function getMonday(d) {
   return date;
 }
 
-export function toISODate(d) {
+function toISODate(d) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
 
-export function formatWeekLabel(isoDate) {
+function formatWeekLabel(isoDate) {
   const d = new Date(isoDate + "T00:00:00");
   return d.toLocaleDateString("es-CL", { day: "numeric", month: "short" });
 }
 
-export default function MealPlanSection({ plan: initial, recetas, defaultOpen = false }) {
+export default function MealPlanSection({ plan: initial, recetas }) {
   const [plan, setPlan] = useState(initial || { plan_id: null, week_start: toISODate(getMonday(new Date())), slots: ["almuerzo", "cena"], entries: [] });
   const [loading, setLoading] = useState(false);
   const [newSlot, setNewSlot] = useState("");
@@ -162,7 +162,7 @@ export default function MealPlanSection({ plan: initial, recetas, defaultOpen = 
     <CollapsibleSection
       title="Plan de comidas"
       description="Planifica tus comidas de la semana y genera tu lista de compras automáticamente."
-      defaultOpen={defaultOpen}
+      defaultOpen={false}
     >
       <div className={styles.weekNav}>
         <button className={styles.navBtn} onClick={prevWeek} disabled={loading}>‹</button>

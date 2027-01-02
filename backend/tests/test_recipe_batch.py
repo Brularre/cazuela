@@ -8,7 +8,6 @@ from main import app
 from tests.test_dashboard import TEST_SECRET, TEST_USER_ID, _authed_cookies
 
 client = TestClient(app, raise_server_exceptions=False)
-MONDAY = "2027-01-04"
 
 
 class FakeQuery:
@@ -16,9 +15,6 @@ class FakeQuery:
         self.db, self.table, self.filters, self.action, self.rows = db, table, [], "select", None
 
     def select(self, *_):
-        return self
-
-    def limit(self, *_):
         return self
 
     def eq(self, field, value):
@@ -59,24 +55,24 @@ class FakeDB:
         return FakeQuery(self, name)
 
 
-def _recipe(name="Charquicán", day="lunes", slot="almuerzo"):
+def _recipe(name="Charquicán"):
     return {
-        "name": name, "servings": 2, "day_of_week": day, "slot_name": slot,
+        "name": name, "servings": 2,
         "ingredients": [{"item": "Atún", "quantity": 1, "unit": "latas"}, {"item": "Sal"}],
     }
 
 
-def _post(db, recipes, week_start=None):
+def _post(db, recipes):
     with patch("app.routes.dashboard.client", db), patch("app.middleware.auth.settings") as s:
         s.session_secret = TEST_SECRET
         return client.post(
             "/dashboard/recipes/batch",
-            json={"recipes": recipes, "week_start": week_start},
+            json={"recipes": recipes},
             cookies=_authed_cookies(),
         )
 
 
-def test_saves_recipes_with_normalized_ingredients_and_no_plan():
+def test_saves_recipes_with_normalized_ingredients():
     db = FakeDB()
     res = _post(db, [_recipe()])
     assert res.status_code == 200
@@ -84,7 +80,6 @@ def test_saves_recipes_with_normalized_ingredients_and_no_plan():
     assert saved["name"] == "Charquicán"
     assert [i["item"] for i in saved["ingredients"]] == ["atun", "sal"]
     assert db.tables["recipes"][0]["user_id"] == TEST_USER_ID
-    assert "meal_plans" not in db.tables
 
 
 def test_skips_recipes_the_user_already_has():
@@ -94,45 +89,16 @@ def test_skips_recipes_the_user_already_has():
     assert len(db.tables["recipes"]) == 2
 
 
-def test_plan_fills_empty_cells_and_keeps_planned_meals():
-    plan = {"id": "plan", "user_id": TEST_USER_ID, "week_start": MONDAY, "slots": ["almuerzo"]}
-    db = FakeDB(meal_plans=[plan], meal_plan_entries=[
-        {"id": "kept", "meal_plan_id": "plan", "day_of_week": "lunes", "slot_name": "almuerzo", "recipe_id": "mine"},
-        {"id": "orphan", "meal_plan_id": "plan", "day_of_week": "martes", "slot_name": "almuerzo", "recipe_id": None},
-    ])
-    res = _post(db, [
-        _recipe("A", "lunes"), _recipe("B", "martes"), _recipe("C", "martes", "cena"),
-    ], MONDAY)
-    assert res.status_code == 200
-    ids = {r["name"]: r["id"] for r in res.json()["recipes"]}
-    cells = [(e["day_of_week"], e["slot_name"], e["recipe_id"]) for e in db.tables["meal_plan_entries"]]
-    assert cells == [("lunes", "almuerzo", "mine"), ("martes", "almuerzo", ids["B"])]
-
-
-def test_creates_the_plan_when_the_week_has_none():
-    db = FakeDB()
-    assert _post(db, [_recipe()], MONDAY).status_code == 200
-    assert db.tables["meal_plans"][0]["week_start"] == MONDAY
-    assert len(db.tables["meal_plan_entries"]) == 1
-
-
-@pytest.mark.parametrize("failing", ["recipe_ingredients", "meal_plan_entries"])
-def test_removes_new_recipes_when_a_later_step_fails(failing):
+def test_removes_new_recipes_when_ingredients_fail():
     mine = {"id": "mine", "user_id": TEST_USER_ID, "name": "Mía"}
-    db = FakeDB(failing=failing, recipes=[mine])
-    assert _post(db, [_recipe()], MONDAY).status_code == 500
+    db = FakeDB(failing="recipe_ingredients", recipes=[mine])
+    assert _post(db, [_recipe()]).status_code == 500
     assert db.tables["recipes"] == [mine]
 
 
-@pytest.mark.parametrize("recipes, week", [
-    ([], None),
-    ([{**_recipe(), "ingredients": []}], None),
-    ([_recipe(day="monday")], None),
-    ([_recipe()], "2027-01-05"),
-    ([_recipe()], "nope"),
-])
-def test_rejects_invalid_input(recipes, week):
-    assert _post(FakeDB(), recipes, week).status_code == 422
+@pytest.mark.parametrize("recipes", [[], [{**_recipe(), "ingredients": []}], [{**_recipe(), "name": ""}]])
+def test_rejects_invalid_input(recipes):
+    assert _post(FakeDB(), recipes).status_code == 422
 
 
 def test_requires_auth():

@@ -1,25 +1,14 @@
 import { useEffect, useState } from "react";
-import { formatWeekLabel, getMonday, toISODate } from "./MealPlanSection.jsx";
 import { ingredientsToBuy } from "./recipeBasics.js";
 import modal from "./SettingsModal.module.css";
 import styles from "./PantryBasicsModal.module.css";
-import own from "./RecipeBasicsModal.module.css";
 
 const SERVINGS = 2;
 
-export function weekToPlan(today) {
-  const monday = getMonday(today);
-  const weekEnding = [5, 6, 0].includes(today.getDay());
-  if (weekEnding) monday.setDate(monday.getDate() + 7);
-  return toISODate(monday);
-}
-
 export default function RecipeBasicsModal({ basics, despensa, onClose, onSaved }) {
-  const [removed, setRemoved] = useState(() => new Set());
-  const [planWeek, setPlanWeek] = useState(true);
+  const [selected, setSelected] = useState(() => new Set());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const [weekStart] = useState(() => weekToPlan(new Date()));
 
   useEffect(() => {
     function handleKey(e) {
@@ -29,9 +18,9 @@ export default function RecipeBasicsModal({ basics, despensa, onClose, onSaved }
     return () => document.removeEventListener("keydown", handleKey);
   }, [onClose]);
 
-  const chosen = basics.filter(b => !removed.has(b.name));
+  const chosen = basics.filter(b => selected.has(b.name));
   const hasPantry = Object.values(despensa || {}).flat().length > 0;
-  const days = [...new Set(basics.map(b => b.day))];
+  const groups = [...new Set(basics.map(b => b.group))];
 
   function describeMissing(recipe) {
     const missing = ingredientsToBuy(recipe, despensa).join(", ").toLowerCase();
@@ -40,15 +29,11 @@ export default function RecipeBasicsModal({ basics, despensa, onClose, onSaved }
   }
 
   function toggle(name) {
-    setRemoved(prev => {
+    setSelected(prev => {
       const next = new Set(prev);
       if (!next.delete(name)) next.add(name);
       return next;
     });
-  }
-
-  function toggleAll() {
-    setRemoved(new Set(chosen.length === 0 ? [] : basics.map(b => b.name)));
   }
 
   async function handleSave() {
@@ -59,19 +44,16 @@ export default function RecipeBasicsModal({ basics, despensa, onClose, onSaved }
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          week_start: planWeek ? weekStart : null,
           recipes: chosen.map(r => ({
             name: r.name,
             servings: SERVINGS,
-            day_of_week: r.day,
-            slot_name: r.slot,
             ingredients: r.ingredients,
           })),
         }),
       });
       if (!res.ok) throw new Error();
       const { recipes } = await res.json();
-      onSaved(recipes, planWeek ? weekStart : null);
+      onSaved(recipes);
     } catch {
       setError("No se pudo guardar. Intenta nuevamente.");
       setSaving(false);
@@ -87,42 +69,32 @@ export default function RecipeBasicsModal({ basics, despensa, onClose, onSaved }
         </div>
 
         <p className={modal.sectionDesc}>
-          Una semana típica, para {SERVINGS} personas. Bajo cada receta está lo que{" "}
+          Elige los platos que quieras agregar, para {SERVINGS} personas. Bajo cada uno está lo que{" "}
           {hasPantry ? "te falta según tu despensa." : "necesitas aparte de la despensa básica."}
         </p>
 
-        <button type="button" className={styles.linkBtn} onClick={toggleAll}>
-          {chosen.length === 0 ? "Poner todas" : "Quitar todas"}
-        </button>
-
         <div className={styles.list}>
-          {days.map(day => (
-            <section key={day}>
-              <h3 className={`${styles.category} ${own.day}`}>{day}</h3>
+          {groups.map(group => (
+            <section key={group}>
+              <h3 className={styles.category}>{group}</h3>
               <ul className={styles.rows}>
-                {basics.filter(r => r.day === day).map(r => {
-                  const included = !removed.has(r.name);
-                  return (
-                    <li key={r.name} className={styles.row}>
-                      <span className={included ? styles.name : styles.nameOff}>
-                        {r.name}
-                        <span className={styles.unit}>
-                          <span className={own.slot}>{r.slot}</span>
-                          {" · "}
-                          {describeMissing(r)}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        className={included ? styles.removeBtn : styles.owned}
-                        onClick={() => toggle(r.name)}
-                        aria-label={`${included ? "Quitar" : "Volver a poner"} ${r.name}`}
-                      >
-                        {included ? "×" : "Poner"}
-                      </button>
-                    </li>
-                  );
-                })}
+                {basics.filter(r => r.group === group).map(r => (
+                  <li key={r.name} className={styles.row}>
+                    <span className={styles.name}>
+                      {r.name}
+                      <span className={styles.unit}>{describeMissing(r)}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className={selected.has(r.name) ? styles.missing : styles.owned}
+                      onClick={() => toggle(r.name)}
+                      aria-pressed={selected.has(r.name)}
+                      aria-label={`Elegir ${r.name}`}
+                    >
+                      {selected.has(r.name) ? "✓ Elegido" : "Elegir"}
+                    </button>
+                  </li>
+                ))}
               </ul>
             </section>
           ))}
@@ -130,13 +102,6 @@ export default function RecipeBasicsModal({ basics, despensa, onClose, onSaved }
 
         <div className={styles.footer}>
           {error && <p className={modal.errorMsg} role="alert">{error}</p>}
-          <label className={own.planOption}>
-            <input type="checkbox" checked={planWeek} onChange={e => setPlanWeek(e.target.checked)} />
-            <span>
-              Ponerlas en el plan de la semana del {formatWeekLabel(weekStart)}. Lo que ya
-              tengas planificado no cambia.
-            </span>
-          </label>
           <button
             type="button"
             className={`${modal.primaryBtn} ${styles.saveBtn}`}
@@ -145,7 +110,9 @@ export default function RecipeBasicsModal({ basics, despensa, onClose, onSaved }
           >
             {saving
               ? "Guardando…"
-              : `Guardar ${chosen.length} ${chosen.length === 1 ? "receta" : "recetas"}`}
+              : chosen.length === 0
+                ? "Elige al menos un plato"
+                : `Agregar ${chosen.length} ${chosen.length === 1 ? "receta" : "recetas"}`}
           </button>
         </div>
       </div>
