@@ -1,14 +1,25 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import CollapsibleSection from "./CollapsibleSection.jsx";
+import RecipeBasicsModal from "./RecipeBasicsModal.jsx";
+import { missingRecipes } from "./recipeBasics.js";
 import styles from "../styles/RecipesSection.module.css";
 
-export default function RecipesSection({ recetas: initial }) {
+export default function RecipesSection({ recetas: initial, despensa, onBasicsSaved }) {
   const [recipes, setRecipes] = useState(initial || []);
   const [expandedId, setExpandedId] = useState(null);
   const [newRecipe, setNewRecipe] = useState({ name: "", servings: 2 });
   const [newIngs, setNewIngs] = useState({});
   const [editingCell, setEditingCell] = useState(null);
   const [editValue, setEditValue] = useState("");
+  const [showBasics, setShowBasics] = useState(false);
+  const closeBasics = useCallback(() => setShowBasics(false), []);
+  const basics = missingRecipes(recipes);
+
+  function handleBasicsSaved(added, plannedWeek) {
+    setRecipes(prev => [...prev, ...added].sort((a, b) => a.name.localeCompare(b.name)));
+    setShowBasics(false);
+    onBasicsSaved?.(plannedWeek);
+  }
 
   function getNewIng(recipeId) {
     return newIngs[recipeId] || { item: "", quantity: "", unit: "" };
@@ -144,12 +155,18 @@ export default function RecipesSection({ recetas: initial }) {
     <CollapsibleSection
       title="Recetas"
       description="Crea y edita tus recetas. Usa 'nueva receta: cazuela' por WhatsApp para que la IA sugiera ingredientes."
-      defaultOpen={false}
+      defaultOpen={recipes.length === 0}
     >
       {recipes.length === 0 && (
-        <p className={styles.empty}>
-          Sin recetas. Crea una abajo o con <em>nueva receta: cazuela</em> por WhatsApp.
-        </p>
+        <div className={styles.starter}>
+          <p>No tienes recetas. Elige las que quieras de una lista de platos básicos, conectada con tu despensa.</p>
+          <button type="button" className={styles.starterBtn} onClick={() => setShowBasics(true)}>
+            Elegir recetas básicas
+          </button>
+        </div>
+      )}
+      {showBasics && (
+        <RecipeBasicsModal basics={basics} despensa={despensa} onClose={closeBasics} onSaved={handleBasicsSaved} />
       )}
 
       {recipes.map(recipe => (
@@ -244,6 +261,11 @@ export default function RecipesSection({ recetas: initial }) {
         <span className={styles.servingsLabel}>personas</span>
         <button className={styles.addBtn} onClick={handleAddRecipe}>+</button>
       </div>
+      {recipes.length > 0 && basics.length > 0 && (
+        <button type="button" className={styles.basicsLink} onClick={() => setShowBasics(true)}>
+          Agregar recetas básicas
+        </button>
+      )}
     </CollapsibleSection>
   );
 }

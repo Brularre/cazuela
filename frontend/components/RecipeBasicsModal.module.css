@@ -1,0 +1,15 @@
+.row {
+  flex-wrap: wrap;
+}
+
+.planSelect {
+  flex-basis: 100%;
+  min-width: 0;
+  padding: 0.5rem;
+  background: var(--cazuela-bg);
+  border: 1px solid var(--cazuela-border);
+  border-radius: 6px;
+  color: var(--cazuela-text-primary);
+  font-family: inherit;
+  font-size: 0.8125rem;
+}

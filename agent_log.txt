@@ -206,3 +206,16 @@ Decision: faster to fill in; exact stock can be adjusted later in the table.
 
 **Product list lives in the frontend** — `frontend/components/pantryBasics.js`.
 Decision: only the dashboard uses it; no table or migration needed.
+
+## Basic recipes
+
+**Ingredient names must equal pantry names** — recipes and pantry are matched by exact
+normalized name, so `huevo` would never match `huevos`. A frontend test checks the list.
+
+**Whole quantities in g / ml / units** — the shopping list rounds to integers, so
+`0.5 kilos` would become 0. Salt, oil and similar have no quantity.
+
+**Pick, not prune** — the first version was a full week that also filled the weekly plan.
+Bruno found it too ambitious. Decision: a list with nothing chosen. Each dish is only saved as a recipe, unless the user
+sends it to a day and slot. Taken slots are disabled, and the API answers 409 instead of
+replacing a planned meal.
