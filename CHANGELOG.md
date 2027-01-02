@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added (Basic recipes)
+- **Basic recipes modal** — the dashboard offers 14 recipes from a typical Chilean week, with ingredient names that match the basic pantry. Recipes can be removed before saving, and can fill the empty cells of the weekly plan. `POST /dashboard/recipes/batch` saves them without touching existing recipes or planned meals.
+
 ### Added (Basic pantry)
 - **Basic pantry modal** — an empty pantry in the dashboard offers 29 common products with adjustable quantities. Products can be removed, or marked `Me falta` to send them to the shopping list. `POST /dashboard/pantry/batch` saves them without touching existing items.
 - **Exact pantry match first** — `usé té` or `usé sal` could pick `aceite` or `salsa de tomate`. The exact name now wins over partial matches.

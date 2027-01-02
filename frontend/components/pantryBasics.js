@@ -30,7 +30,7 @@ export const PANTRY_BASICS = [
   { item: "Bolsas de basura", unit: "rollos", quantity: 1, category: "otros" },
 ];
 
-function normalize(text) {
+export function normalize(text) {
   return text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
