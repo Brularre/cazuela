@@ -8,6 +8,7 @@ from main import app
 from tests.test_dashboard import TEST_SECRET, TEST_USER_ID, _authed_cookies
 
 client = TestClient(app, raise_server_exceptions=False)
+MONDAY = "2027-01-04"
 
 
 class FakeQuery:
@@ -15,6 +16,9 @@ class FakeQuery:
         self.db, self.table, self.filters, self.action, self.rows = db, table, [], "select", None
 
     def select(self, *_):
+        return self
+
+    def limit(self, *_):
         return self
 
     def eq(self, field, value):
@@ -55,9 +59,13 @@ class FakeDB:
         return FakeQuery(self, name)
 
 
-def _recipe(name="Charquicán"):
+def _cell(day="lunes", slot="almuerzo", week=MONDAY):
+    return {"week_start": week, "day_of_week": day, "slot_name": slot}
+
+
+def _recipe(name="Charquicán", plan=None):
     return {
-        "name": name, "servings": 2,
+        "name": name, "plan": plan, "servings": 2,
         "ingredients": [{"item": "Atún", "quantity": 1, "unit": "latas"}, {"item": "Sal"}],
     }
 
@@ -80,6 +88,7 @@ def test_saves_recipes_with_normalized_ingredients():
     assert saved["name"] == "Charquicán"
     assert [i["item"] for i in saved["ingredients"]] == ["atun", "sal"]
     assert db.tables["recipes"][0]["user_id"] == TEST_USER_ID
+    assert "meal_plans" not in db.tables
 
 
 def test_skips_recipes_the_user_already_has():
@@ -89,14 +98,58 @@ def test_skips_recipes_the_user_already_has():
     assert len(db.tables["recipes"]) == 2
 
 
-def test_removes_new_recipes_when_ingredients_fail():
+def _plan_db(*entries, **tables):
+    plan = {"id": "plan", "user_id": TEST_USER_ID, "week_start": MONDAY, "slots": ["almuerzo", "once"]}
+    rows = [{"id": f"e{n}", "meal_plan_id": "plan", **e} for n, e in enumerate(entries)]
+    return FakeDB(meal_plans=[plan], meal_plan_entries=rows, **tables)
+
+
+def test_plans_only_the_recipes_with_a_cell():
+    db = _plan_db({"day_of_week": "martes", "slot_name": "once", "recipe_id": None})
+    res = _post(db, [
+        _recipe("A", _cell("martes", "once")), _recipe("B"), _recipe("C", _cell(week="2027-01-11")),
+    ])
+    assert res.status_code == 200
+    ids = {r["name"]: r["id"] for r in res.json()["recipes"]}
+    entries = db.tables["meal_plan_entries"]
+    assert [(e["day_of_week"], e["slot_name"], e["recipe_id"]) for e in entries] == [
+        ("martes", "once", ids["A"]), ("lunes", "almuerzo", ids["C"]),
+    ]
+    assert entries[0]["meal_plan_id"] == "plan"
+    assert db.tables["meal_plans"][1]["week_start"] == "2027-01-11"
+
+
+def test_plans_a_recipe_the_user_already_has():
+    db = _plan_db(recipes=[{"id": "mine", "user_id": TEST_USER_ID, "name": "charquican"}])
+    res = _post(db, [_recipe(plan=_cell())])
+    assert res.json()["recipes"] == []
+    assert db.tables["meal_plan_entries"][0]["recipe_id"] == "mine"
+
+
+def test_taken_cell_is_kept_and_nothing_is_saved():
+    db = _plan_db({"day_of_week": "lunes", "slot_name": "almuerzo", "recipe_id": "mine"})
+    assert _post(db, [_recipe(plan=_cell())]).status_code == 409
+    assert db.tables["meal_plan_entries"][0]["recipe_id"] == "mine"
+    assert "recipes" not in db.tables
+
+
+def test_rejects_two_recipes_in_one_cell_and_unknown_slots():
+    assert _post(_plan_db(), [_recipe("A", _cell()), _recipe("B", _cell())]).status_code == 409
+    assert _post(_plan_db(), [_recipe(plan=_cell(slot="desayuno"))]).status_code == 422
+
+
+@pytest.mark.parametrize("failing", ["recipe_ingredients", "meal_plan_entries"])
+def test_removes_new_recipes_when_a_later_step_fails(failing):
     mine = {"id": "mine", "user_id": TEST_USER_ID, "name": "Mía"}
-    db = FakeDB(failing="recipe_ingredients", recipes=[mine])
-    assert _post(db, [_recipe()]).status_code == 500
+    db = FakeDB(failing=failing, recipes=[mine])
+    assert _post(db, [_recipe(plan=_cell())]).status_code == 500
     assert db.tables["recipes"] == [mine]
 
 
-@pytest.mark.parametrize("recipes", [[], [{**_recipe(), "ingredients": []}], [{**_recipe(), "name": ""}]])
+@pytest.mark.parametrize("recipes", [
+    [], [{**_recipe(), "ingredients": []}], [{**_recipe(), "name": ""}],
+    [_recipe(plan=_cell("monday"))], [_recipe(plan=_cell(week="2027-01-05"))],
+])
 def test_rejects_invalid_input(recipes):
     assert _post(FakeDB(), recipes).status_code == 422
 

@@ -216,4 +216,6 @@ normalized name, so `huevo` would never match `huevos`. A frontend test checks t
 `0.5 kilos` would become 0. Salt, oil and similar have no quantity.
 
 **Pick, not prune** — the first version was a full week that also filled the weekly plan.
-Bruno found it too ambitious. Decision: a list with nothing chosen, and the plan is left alone.
+Bruno found it too ambitious. Decision: a list with nothing chosen. Each dish is only saved as a recipe, unless the user
+sends it to a day and slot. Taken slots are disabled, and the API answers 409 instead of
+replacing a planned meal.

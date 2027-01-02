@@ -16,6 +16,8 @@ export default function Dashboard({ data, error }) {
   const router = useRouter();
   const [showSettings, setShowSettings] = useState(false);
   const [comprasVersion, setComprasVersion] = useState(0);
+  const [savedPlan, setSavedPlan] = useState(null);
+  const [planVersion, setPlanVersion] = useState(0);
 
   function refreshData() {
     return router.replace(router.asPath, undefined, { scroll: false });
@@ -24,6 +26,15 @@ export default function Dashboard({ data, error }) {
   async function refreshCompras() {
     await refreshData();
     setComprasVersion(v => v + 1);
+  }
+
+  async function handleRecipesSaved(plannedWeek) {
+    await refreshData();
+    if (!plannedWeek) return;
+    const res = await fetch(`/api/dashboard/meal-plan?week=${plannedWeek}`).catch(() => null);
+    if (!res?.ok) return;
+    setSavedPlan(await res.json());
+    setPlanVersion(v => v + 1);
   }
 
   async function handleLogout() {
@@ -47,8 +58,8 @@ export default function Dashboard({ data, error }) {
         {(data.modulos?.tiempo !== false) && <WaitingSection esperando={data.esperando} />}
         {(data.modulos?.despensa !== false) && <PantrySection despensa={data.despensa} onBasicsSaved={refreshCompras} />}
         {(data.modulos?.calendario !== false) && <CalendarSection eventos={data.eventos} icalUrl={data.ical_url} />}
-        {(data.modulos?.comida !== false) && <RecipesSection recetas={data.recetas} despensa={data.despensa} onBasicsSaved={refreshData} />}
-        {(data.modulos?.comida !== false) && <MealPlanSection plan={data.plan} recetas={data.recetas} />}
+        {(data.modulos?.comida !== false) && <RecipesSection recetas={data.recetas} despensa={data.despensa} onBasicsSaved={handleRecipesSaved} />}
+        {(data.modulos?.comida !== false) && <MealPlanSection key={planVersion} plan={savedPlan ?? data.plan} recetas={data.recetas} defaultOpen={savedPlan !== null} />}
       </main>
     </>
   );

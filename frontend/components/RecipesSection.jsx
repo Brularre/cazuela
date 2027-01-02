@@ -15,10 +15,10 @@ export default function RecipesSection({ recetas: initial, despensa, onBasicsSav
   const closeBasics = useCallback(() => setShowBasics(false), []);
   const basics = missingRecipes(recipes);
 
-  function handleBasicsSaved(added) {
+  function handleBasicsSaved(added, plannedWeek) {
     setRecipes(prev => [...prev, ...added].sort((a, b) => a.name.localeCompare(b.name)));
     setShowBasics(false);
-    onBasicsSaved?.();
+    onBasicsSaved?.(plannedWeek);
   }
 
   function getNewIng(recipeId) {

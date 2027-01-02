@@ -1,12 +1,34 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { DAYS, getMonday, toISODate } from "./MealPlanSection.jsx";
 import { ingredientsToBuy } from "./recipeBasics.js";
 import modal from "./SettingsModal.module.css";
 import styles from "./PantryBasicsModal.module.css";
+import own from "./RecipeBasicsModal.module.css";
 
 const SERVINGS = 2;
+const DAYS_AHEAD = 7;
+
+export function upcomingDays(today) {
+  return Array.from({ length: DAYS_AHEAD }, (_, n) => {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + n);
+    const day = DAYS[(date.getDay() + 6) % 7];
+    return { day, week: toISODate(getMonday(date)), label: `${n === 0 ? "hoy, " : ""}${day} ${date.getDate()}` };
+  });
+}
+
+async function fetchPlans(weeks) {
+  const plans = await Promise.all(weeks.map(async week => {
+    const res = await fetch(`/api/dashboard/meal-plan?week=${week}`);
+    if (!res.ok) throw new Error();
+    return [week, await res.json()];
+  }));
+  return Object.fromEntries(plans);
+}
 
 export default function RecipeBasicsModal({ basics, despensa, onClose, onSaved }) {
-  const [selected, setSelected] = useState(() => new Set());
+  const [selected, setSelected] = useState(() => new Map());
+  const [days] = useState(() => upcomingDays(new Date()));
+  const [plans, setPlans] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
@@ -17,6 +39,12 @@ export default function RecipeBasicsModal({ basics, despensa, onClose, onSaved }
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
   }, [onClose]);
+
+  const loadPlans = useCallback(() => {
+    fetchPlans([...new Set(days.map(d => d.week))]).then(setPlans).catch(() => {});
+  }, [days]);
+
+  useEffect(loadPlans, [loadPlans]);
 
   const chosen = basics.filter(b => selected.has(b.name));
   const hasPantry = Object.values(despensa || {}).flat().length > 0;
@@ -30,15 +58,54 @@ export default function RecipeBasicsModal({ basics, despensa, onClose, onSaved }
 
   function toggle(name) {
     setSelected(prev => {
-      const next = new Set(prev);
-      if (!next.delete(name)) next.add(name);
+      const next = new Map(prev);
+      if (!next.delete(name)) next.set(name, "");
       return next;
     });
+  }
+
+  function cellKey(day, slot) {
+    return JSON.stringify({ week_start: day.week, day_of_week: day.day, slot_name: slot });
+  }
+
+  function occupiedBy(recipeName, day, slot) {
+    const key = cellKey(day, slot);
+    const other = chosen.find(r => r.name !== recipeName && selected.get(r.name) === key);
+    const entry = plans[day.week].entries.find(
+      e => e.recipe_id && e.day_of_week === day.day && e.slot_name === slot
+    );
+    return other?.name ?? entry?.recipe_name;
+  }
+
+  function renderPlanSelect(recipe) {
+    return (
+      <select
+        className={own.planSelect}
+        value={selected.get(recipe.name)}
+        onChange={e => setSelected(prev => new Map(prev).set(recipe.name, e.target.value))}
+        aria-label={`Cuándo hacer ${recipe.name}`}
+      >
+        <option value="">Solo guardar en mis recetas</option>
+        {plans && days.map(day => (
+          <optgroup key={day.label} label={day.label}>
+            {plans[day.week].slots.map(slot => {
+              const taken = occupiedBy(recipe.name, day, slot);
+              return (
+                <option key={slot} value={cellKey(day, slot)} disabled={Boolean(taken)}>
+                  {day.label}, {slot}{taken ? ` (${taken})` : ""}
+                </option>
+              );
+            })}
+          </optgroup>
+        ))}
+      </select>
+    );
   }
 
   async function handleSave() {
     setSaving(true);
     setError(null);
+    const planned = chosen.map(r => selected.get(r.name)).filter(Boolean).map(key => JSON.parse(key));
     try {
       const res = await fetch("/api/dashboard/recipes/batch", {
         method: "POST",
@@ -48,12 +115,19 @@ export default function RecipeBasicsModal({ basics, despensa, onClose, onSaved }
             name: r.name,
             servings: SERVINGS,
             ingredients: r.ingredients,
+            plan: selected.get(r.name) ? JSON.parse(selected.get(r.name)) : null,
           })),
         }),
       });
+      if (res.status === 409) {
+        loadPlans();
+        setError("Ese horario ya está ocupado. Elige otro.");
+        setSaving(false);
+        return;
+      }
       if (!res.ok) throw new Error();
       const { recipes } = await res.json();
-      onSaved(recipes);
+      onSaved(recipes, planned.map(c => c.week_start).sort()[0] ?? null);
     } catch {
       setError("No se pudo guardar. Intenta nuevamente.");
       setSaving(false);
@@ -79,7 +153,7 @@ export default function RecipeBasicsModal({ basics, despensa, onClose, onSaved }
               <h3 className={styles.category}>{group}</h3>
               <ul className={styles.rows}>
                 {basics.filter(r => r.group === group).map(r => (
-                  <li key={r.name} className={styles.row}>
+                  <li key={r.name} className={`${styles.row} ${own.row}`}>
                     <span className={styles.name}>
                       {r.name}
                       <span className={styles.unit}>{describeMissing(r)}</span>
@@ -93,6 +167,7 @@ export default function RecipeBasicsModal({ basics, despensa, onClose, onSaved }
                     >
                       {selected.has(r.name) ? "✓ Elegido" : "Elegir"}
                     </button>
+                    {selected.has(r.name) && renderPlanSelect(r)}
                   </li>
                 ))}
               </ul>
