@@ -10,6 +10,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Access list** — only ids in `TELEGRAM_ALLOWED_USERS` can use the bot; `id:+phone` links an existing WhatsApp account.
 - **Reminders and digest on Telegram** — accounts linked to Telegram receive them there, with no 24-hour window.
 - **Login link** — `tablero` on Telegram sends a one-time link to the dashboard.
+- **Welcome message** — the last onboarding message now mentions reminders and `tablero`.
 
 ### Fixed
 - **Pantry category choice** — after `despensa arroz 2`, `elegir 1` never found the pending item, so nothing was saved. It now saves the item, also when the `comida` module is off. `sí` repeats the category question, and `cancelar` discards the item.

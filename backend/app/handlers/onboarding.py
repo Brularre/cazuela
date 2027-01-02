@@ -41,7 +41,9 @@ _DONE = (
     "¡Listo! Ya puedes usar Cazuela. Algunos comandos:\n\n"
     "• _gasté 5000 en almuerzo_ — registra un gasto\n"
     "• _pendiente: llamar al banco_ — agrega una tarea\n"
-    "• _comprar: leche_ — agrega a la lista de compras\n\n"
+    "• _comprar: leche_ — agrega a la lista de compras\n"
+    "• _recuérdame: dentista mañana a las 10_ — te aviso a esa hora\n\n"
+    "Escribe *tablero* para ver todo en la web.\n"
     "Escribe *ayuda* para ver todos los comandos."
 )
 

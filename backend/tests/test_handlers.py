@@ -827,6 +827,19 @@ def test_handle_onboarding_skip_budget(mock_client):
     assert updated["onboarding_complete"] is True
 
 @patch("app.handlers.onboarding.client")
+def test_onboarding_done_message_advertises_working_commands(mock_client):
+    from app.handlers.onboarding import handle_onboarding
+    from app.handlers.timeparse import parse_when
+    from app.patterns import REMINDER_SET_PATTERN, TABLERO_PATTERN
+    user = {**FAKE_USER, "onboarding_complete": False, "name": "Bruno"}
+    result = handle_onboarding("después", user)
+    reminder = "recuérdame: dentista mañana a las 10"
+    assert f"_{reminder}_" in result
+    assert parse_when(REMINDER_SET_PATTERN.match(reminder).group(1)).when is not None
+    assert "*tablero*" in result
+    assert TABLERO_PATTERN.match("tablero")
+
+@patch("app.handlers.onboarding.client")
 def test_handle_onboarding_invalid_budget_reprompts(mock_client):
     from app.handlers.onboarding import handle_onboarding
     user = {**FAKE_USER, "onboarding_complete": False, "name": "Bruno"}
