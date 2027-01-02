@@ -12,6 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Login link** — `tablero` on Telegram sends a one-time link to the dashboard.
 
 ### Fixed
+- **Pantry category choice** — after `despensa arroz 2`, `elegir 1` never found the pending item, so nothing was saved. It now saves the item, also when the `comida` module is off. `sí` repeats the category question, and `cancelar` discards the item.
 - **$0 expense from the pantry** — answering `sí` or `confirmar` after `necesito comprar pan` saved a $0 expense. Cazuela now asks again for `despensa` or `lista`, and only a pending expense can be saved as one.
 - An unused login code no longer blocks the following ones. Codes are now capped at 5 per hour per phone.
 - **Event and reminder dates** — `seminario 12 de enero a las 9` was saved for the next 9:00, ignoring the day. The parser now understands day + month, `15/01`, `el 15`, `pasado mañana`, `en 3 días` and dates written after the time. If it sees a date it can't resolve, Cazuela asks instead of guessing. Event titles no longer keep the date.

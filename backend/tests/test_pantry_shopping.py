@@ -260,3 +260,51 @@ def test_confirm_words_ask_where_instead_of_saving_expense(db_store, word):
     assert "despensa" in reply
     assert "lista" in reply
     assert "pan" in route("lista", FAKE_USER)
+
+
+@pytest.fixture
+def saved_items():
+    with patch("app.router.add_pantry_item") as direct, \
+         patch("app.dispatch.add_pantry_item", return_value="✓ Agregado") as chosen:
+        yield chosen
+        direct.assert_not_called()
+
+
+@pytest.mark.parametrize("n,category", [(1, "cocina"), (2, "baño"), (3, "otros")])
+def test_elegir_saves_pantry_item_in_category(saved_items, n, category):
+    assert "elegir 1" in route("despensa arroz 2", FAKE_USER)
+    assert route(f"elegir {n}", FAKE_USER) == "✓ Agregado"
+    saved_items.assert_called_once_with("arroz", 2, FAKE_USER, category)
+    route(f"elegir {n}", FAKE_USER)
+    saved_items.assert_called_once()
+
+
+def test_elegir_out_of_range_keeps_pantry_item_pending(saved_items):
+    route("despensa arroz 2", FAKE_USER)
+    assert "elegir 3" in route("elegir 4", FAKE_USER)
+    saved_items.assert_not_called()
+    route("elegir 1", FAKE_USER)
+    saved_items.assert_called_once_with("arroz", 2, FAKE_USER, "cocina")
+
+
+@pytest.mark.parametrize("word", ["sí", "confirmar"])
+def test_confirm_repeats_category_question(saved_items, word):
+    route("despensa arroz 2", FAKE_USER)
+    assert "¿En qué categoría?" in route(word, FAKE_USER)
+    saved_items.assert_not_called()
+
+
+@pytest.mark.parametrize("word", ["no", "cancelar"])
+def test_cancel_discards_pantry_item(saved_items, word):
+    route("despensa arroz 2", FAKE_USER)
+    assert route(word, FAKE_USER) == "Operación cancelada."
+    route("elegir 1", FAKE_USER)
+    saved_items.assert_not_called()
+
+
+@pytest.mark.parametrize("disabled,saves", [("comida", True), ("despensa", False)])
+def test_elegir_pantry_category_follows_despensa_module(saved_items, disabled, saves):
+    route("despensa arroz 2", FAKE_USER)
+    with patch("app.router.is_enabled", side_effect=lambda user, module: module != disabled):
+        route("elegir 1", FAKE_USER)
+    assert saved_items.called is saves

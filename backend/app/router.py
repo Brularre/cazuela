@@ -250,7 +250,8 @@ def route(message: str, user: dict) -> str:
         qty = int(match.group(3))
         if category_raw:
             return add_pantry_item(item, qty, user, category_raw.lower())
-        mcp.send_context("pantry_add_category", user["id"], {"item": item, "qty": qty})
+        context_id = mcp.send_context("pantry_add_category", user["id"], {"item": item, "qty": qty})
+        mcp.request_action(context_id)
         return _CATEGORY_PROMPT
 
     if PANTRY_LIST_PATTERN.match(message):
@@ -378,17 +379,19 @@ def route(message: str, user: dict) -> str:
 
     match = RECIPE_CHOOSE_PATTERN.match(message)
     if match:
-        if guard := _module_guard("elegir_receta", user):
-            return guard
         n = int(match.group(1))
         pending_id = mcp.find_pending_for_user(user["id"])
         if pending_id:
             try:
                 ctx_data = mcp.receive_result(pending_id)
                 if ctx_data.get("domain") == "pantry_add_category":
+                    if guard := _module_guard("add_pantry_item", user):
+                        return guard
                     return _handle_pantry_category_choice(n, pending_id, user, ctx_data)
             except (ValueError, KeyError):
                 pass
+        if guard := _module_guard("elegir_receta", user):
+            return guard
         return elegir_receta(n, user)
 
     match = ME_LLAMO_PATTERN.match(message)
