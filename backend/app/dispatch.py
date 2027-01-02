@@ -113,6 +113,10 @@ def _handle_confirm(user: dict) -> str:
     if ctx.get("domain") in ("recipe_match", "recipe_suggest"):
         n = len((ctx.get("proposed") or {}).get("suggestions", []))
         return f"Elige una opción del 1 al {n} con *elegir N*, o *cancelar*."
+    if ctx.get("domain") == "pantry_add_batch":
+        return "¿Dónde los agrego? Responde *despensa* o *lista*, o *cancelar*."
+    if ctx.get("domain") != "expense":
+        return "Esa operación no se confirma así. Responde *cancelar* para descartarla."
     payload = ctx.get("payload", {})
     proposed = ctx.get("proposed", {})
     amount = payload.get("amount", 0)

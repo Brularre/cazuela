@@ -290,6 +290,16 @@ def test_handle_confirm_default_expense_inserts_and_confirms():
     assert "comida" in result
     assert "5.000" in result
 
+def test_handle_confirm_unknown_domain_never_saves_expense():
+    from app.dispatch import _handle_confirm
+    ctx = {"domain": "reconciliation", "payload": {}, "proposed": {}}
+    with patch("app.dispatch.mcp.find_pending_for_user", return_value="ctx-1"), \
+         patch("app.dispatch.mcp.receive_result", return_value=ctx), \
+         patch("app.dispatch.db") as mock_db:
+        result = _handle_confirm(FAKE_USER)
+    mock_db.table.assert_not_called()
+    assert "cancelar" in result
+
 
 # ---------------------------------------------------------------------------
 # _handle_cancel — domain branches
