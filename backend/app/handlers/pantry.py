@@ -29,6 +29,9 @@ from app.handlers.utils import normalize
 
 def _find_pantry_item(items: list, item_fragment: str) -> dict | str:
     needle = normalize(item_fragment)
+    exact = next((i for i in items if normalize(i["item"]) == needle), None)
+    if exact:
+        return exact
     match = next(
         (i for i in items if needle in normalize(i["item"]) or normalize(i["item"]) in needle),
         None,

@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import CollapsibleSection from "./CollapsibleSection.jsx";
+import PantryBasicsModal from "./PantryBasicsModal.jsx";
+import { missingBasics } from "./pantryBasics.js";
 import styles from "../styles/PantrySection.module.css";
 
 const TABS = ["cocina", "baño", "otros"];
@@ -10,14 +12,29 @@ const DESCRIPTIONS = {
   otros: "Comida de mascota, pilas, velas…",
 };
 
-export default function PantrySection({ despensa: initial }) {
+export default function PantrySection({ despensa: initial, onBasicsSaved }) {
   const [items, setItems] = useState(initial || { cocina: [], baño: [], otros: [] });
   const [activeTab, setActiveTab] = useState("cocina");
   const [newItem, setNewItem] = useState({ item: "", current_quantity: 1, desired_quantity: 1 });
   const [editingId, setEditingId] = useState(null);
   const [editQty, setEditQty] = useState("");
 
+  const [showBasics, setShowBasics] = useState(false);
+  const closeBasics = useCallback(() => setShowBasics(false), []);
+
   const tabItems = items[activeTab] || [];
+  const isEmpty = TABS.every(tab => (items[tab] || []).length === 0);
+  const basics = missingBasics(items);
+
+  function handleBasicsSaved(added) {
+    setItems(prev => Object.fromEntries(TABS.map(tab => [
+      tab,
+      [...(prev[tab] || []), ...added.filter(i => i.category === tab)]
+        .sort((a, b) => a.item.localeCompare(b.item)),
+    ])));
+    setShowBasics(false);
+    onBasicsSaved?.();
+  }
 
   async function handleAdd(e) {
     e.preventDefault();
@@ -98,8 +115,19 @@ export default function PantrySection({ despensa: initial }) {
     <CollapsibleSection
       title="Despensa"
       description="Administra tu despensa con 'despensa cocina arroz 3' por WhatsApp. Los ítems bajo stock aparecen automáticamente en la lista de compras."
-      defaultOpen={false}
+      defaultOpen={isEmpty}
     >
+      {isEmpty && (
+        <div className={styles.starter}>
+          <p>Tu despensa está vacía. Parte con una lista de productos básicos y ajústala a tu casa.</p>
+          <button type="button" className={styles.starterBtn} onClick={() => setShowBasics(true)}>
+            Armar despensa básica
+          </button>
+        </div>
+      )}
+      {showBasics && (
+        <PantryBasicsModal basics={basics} onClose={closeBasics} onSaved={handleBasicsSaved} />
+      )}
       <div className={styles.tabs}>
         {TABS.map(tab => (
           <button
@@ -201,6 +229,11 @@ export default function PantrySection({ despensa: initial }) {
           </tr>
         </tbody>
       </table>
+      {!isEmpty && basics.length > 0 && (
+        <button type="button" className={styles.basicsLink} onClick={() => setShowBasics(true)}>
+          Agregar productos básicos
+        </button>
+      )}
     </CollapsibleSection>
   );
 }
