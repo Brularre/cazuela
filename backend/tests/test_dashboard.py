@@ -241,7 +241,7 @@ def test_delete_pantry_item():
 
 def test_restock_pantry_item():
     pantry = MagicMock()
-    pantry.select.return_value.eq.return_value.eq.return_value.execute.return_value.data = [{"desired_quantity": 3}]
+    pantry.select.return_value.eq.return_value.eq.return_value.execute.return_value.data = [{"item": "arroz", "desired_quantity": 3}]
     db = _pantry_db(pantry)
     with patch("app.routes.dashboard.client", db), \
          patch("app.middleware.auth.settings") as s:
@@ -254,8 +254,8 @@ def test_restock_pantry_item():
 def test_restock_all_pantry():
     pantry = MagicMock()
     pantry.select.return_value.eq.return_value.execute.return_value.data = [
-        {"id": "1", "current_quantity": 0, "desired_quantity": 2},
-        {"id": "2", "current_quantity": 3, "desired_quantity": 3},
+        {"id": "1", "item": "arroz", "current_quantity": 0, "desired_quantity": 2},
+        {"id": "2", "item": "leche", "current_quantity": 3, "desired_quantity": 3},
     ]
     db = _pantry_db(pantry)
     with patch("app.routes.dashboard.client", db), \
@@ -264,6 +264,55 @@ def test_restock_all_pantry():
         res = client.patch("/dashboard/pantry/restock-all", cookies=_authed_cookies())
     assert res.status_code == 200
     assert res.json()["ok"] is True
+
+
+def _shopping_db(pantry_rows, listed):
+    pantry, shopping = MagicMock(), MagicMock()
+    user_rows = pantry.select.return_value.eq.return_value
+    user_rows.order.return_value.execute.return_value.data = pantry_rows
+    user_rows.execute.return_value.data = pantry_rows
+    user_rows.eq.return_value.execute.return_value.data = pantry_rows[:1]
+    unchecked = shopping.select.return_value.eq.return_value.eq.return_value
+    unchecked.order.return_value.execute.return_value.data = listed
+    unchecked.execute.return_value.data = listed
+    tables = {"pantry": pantry, "shopping_list": shopping}
+    db = MagicMock()
+    db.table.side_effect = lambda name: tables.get(name) or MagicMock()
+    return db, shopping
+
+
+def _call(db, method, path):
+    with patch("app.routes.dashboard.client", db), \
+         patch("app.middleware.auth.settings") as s:
+        s.session_secret = TEST_SECRET
+        return client.request(method, path, cookies=_authed_cookies())
+
+
+PANTRY_ROWS = [
+    {"id": "p-1", "item": "arroz", "current_quantity": 0, "desired_quantity": 2, "category": "cocina"},
+    {"id": "p-2", "item": "leche", "current_quantity": 3, "desired_quantity": 3, "category": "cocina"},
+]
+LISTED = [
+    {"id": "s-1", "item": "arroz", "quantity": 400, "unit": "g"},
+    {"id": "s-2", "item": "Arroz ", "quantity": None, "unit": None},
+    {"id": "s-3", "item": "leche", "quantity": 1, "unit": "litro"},
+    {"id": "s-4", "item": "arroz integral", "quantity": None, "unit": None},
+]
+
+
+def test_compras_shows_low_pantry_item_once():
+    db, _ = _shopping_db(PANTRY_ROWS, LISTED)
+    compras = _call(db, "GET", "/dashboard").json()["compras"]
+    assert [c["id"] for c in compras] == ["p-1", "s-3", "s-4"]
+    assert compras[0]["requested"] == [{"quantity": 400, "unit": "g"}]
+
+
+def test_restock_checks_matching_listed_items():
+    for path in ("p-1/restock", "restock-all"):
+        db, shopping = _shopping_db(PANTRY_ROWS, LISTED)
+        assert _call(db, "PATCH", f"/dashboard/pantry/{path}").status_code == 200
+        shopping.update.assert_called_once_with({"checked": True})
+        shopping.update.return_value.in_.assert_called_once_with("id", ["s-1", "s-2"])
 
 
 def _authed_db():
