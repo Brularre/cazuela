@@ -19,7 +19,7 @@ AI dispatch:
 import warnings
 
 from app.db import client as db
-from app.copy import HELP_TEXT, _PANTRY_CATEGORIES
+from app.copy import HELP_TEXT, _CATEGORY_PROMPT, _PANTRY_CATEGORIES
 from app.config import settings
 from app.mcp import client as mcp
 from app.handlers.expenses import expense_history, save_expense
@@ -115,6 +115,8 @@ def _handle_confirm(user: dict) -> str:
         return f"Elige una opción del 1 al {n} con *elegir N*, o *cancelar*."
     if ctx.get("domain") == "pantry_add_batch":
         return "¿Dónde los agrego? Responde *despensa* o *lista*, o *cancelar*."
+    if ctx.get("domain") == "pantry_add_category":
+        return _CATEGORY_PROMPT
     if ctx.get("domain") != "expense":
         return "Esa operación no se confirma así. Responde *cancelar* para descartarla."
     payload = ctx.get("payload", {})

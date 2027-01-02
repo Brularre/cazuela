@@ -38,7 +38,7 @@ HELP_TEXT = (
     "• _llegó seguro_ — marcar como resuelto\n\n"
     "*Despensa*\n"
     "• _despensa cocina arroz 3_ — agregar con categoría\n"
-    "• _despensa jabón 2_ — agregar (sin categoría → otros)\n"
+    "• _despensa jabón 2_ — agregar (te pregunto la categoría)\n"
     "• _mi despensa_ — ver stock\n"
     "• _usé jabón_ — consumir uno\n"
     "• _compré jabón_ — reponer uno\n"
